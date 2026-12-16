@@ -7,12 +7,21 @@ class Base(DeclarativeBase):
     pass
 
 
+database_url = settings.DATABASE_URL
+
+# Railway provides PostgreSQL URLs using postgresql:// (or postgres://).
+# This project installs psycopg v3, so select its SQLAlchemy dialect explicitly.
+if database_url.startswith("postgres://"):
+    database_url = database_url.replace("postgres://", "postgresql+psycopg://", 1)
+elif database_url.startswith("postgresql://"):
+    database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
+
 connect_args = {}
-if settings.DATABASE_URL.startswith("sqlite"):
+if database_url.startswith("sqlite"):
     connect_args["check_same_thread"] = False
 
 engine = create_engine(
-    settings.DATABASE_URL,
+    database_url,
     connect_args=connect_args,
     pool_pre_ping=True,
 )
