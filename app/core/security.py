@@ -1,8 +1,8 @@
 import hashlib, hmac, secrets
 from datetime import datetime, timedelta, timezone
-from fastapi import Depends, HTTPException, Request, status
+from urllib.parse import urlsplit
+from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
-from app.core.config import settings
 from app.core.database import get_db
 from app.core.models import UserRecord, LoginSession
 
@@ -24,8 +24,7 @@ def verify_password(password: str, encoded: str) -> bool:
 def new_session(db: Session, user: UserRecord) -> str:
     raw = secrets.token_urlsafe(48)
     digest = hashlib.sha256(raw.encode()).hexdigest()
-    db.add(LoginSession(user_id=user.id, token_hash=digest,
-                        expires_at=datetime.now(timezone.utc) + timedelta(hours=12)))
+    db.add(LoginSession(user_id=user.id, token_hash=digest, expires_at=datetime.now(timezone.utc) + timedelta(hours=12)))
     db.commit()
     return raw
 
@@ -35,8 +34,7 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> UserRecord:
         raise HTTPException(status_code=401, detail="يرجى تسجيل الدخول")
     digest = hashlib.sha256(raw.encode()).hexdigest()
     session = db.query(LoginSession).filter_by(token_hash=digest).first()
-    now = datetime.now(timezone.utc)
-    if not session or session.expires_at.replace(tzinfo=timezone.utc) <= now:
+    if not session or session.expires_at.replace(tzinfo=timezone.utc) <= datetime.now(timezone.utc):
         raise HTTPException(status_code=401, detail="انتهت الجلسة، يرجى تسجيل الدخول مجدداً")
     user = db.get(UserRecord, session.user_id)
     if not user or not user.is_active:
@@ -52,7 +50,8 @@ def enforce_same_origin(request: Request):
     if request.method in ("POST", "PUT", "PATCH", "DELETE"):
         origin = request.headers.get("origin")
         if origin:
-            expected = request.url.scheme + "://" + request.headers.get("host", "")
-            if origin.rstrip("/") != expected.rstrip("/"):
+            origin_host = urlsplit(origin).netloc.lower()
+            request_host = request.headers.get("host", "").lower()
+            if not origin_host or origin_host != request_host:
                 raise HTTPException(status_code=403, detail="طلب غير موثوق")
     return True
