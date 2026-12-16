@@ -23,6 +23,10 @@ async def lifespan(app: FastAPI):
             admin = db.query(UserRecord).filter_by(username=settings.BOOTSTRAP_ADMIN_USERNAME).first()
             if admin is None:
                 db.add(UserRecord(username=settings.BOOTSTRAP_ADMIN_USERNAME, password_hash=hash_password(settings.BOOTSTRAP_ADMIN_PASSWORD), role="admin", is_active=True))
+        if settings.BOOTSTRAP_USER_USERNAME and settings.BOOTSTRAP_USER_PASSWORD:
+            standard_user = db.query(UserRecord).filter_by(username=settings.BOOTSTRAP_USER_USERNAME).first()
+            if standard_user is None:
+                db.add(UserRecord(username=settings.BOOTSTRAP_USER_USERNAME, password_hash=hash_password(settings.BOOTSTRAP_USER_PASSWORD), role="user", is_active=True))
         db.commit()
     finally:
         db.close()
