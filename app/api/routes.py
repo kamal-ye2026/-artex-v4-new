@@ -83,4 +83,16 @@ def create_improvement(payload:ProposalCreate,db:Session=Depends(get_db)):
 def list_improvements(db:Session=Depends(get_db)):
     rows=db.query(ImprovementProposal).order_by(ImprovementProposal.id.desc()).limit(100).all()
     return {"total":len(rows),"proposals":[{"id":p.id,"title":p.title,"rationale":p.rationale,"status":p.status} for p in rows]}
+@admin.patch("/engines/{engine_code}/status")
+def update_engine_status(engine_code:str,payload:dict,db:Session=Depends(get_db)):
+    record=db.query(EngineRecord).filter_by(engine_code=engine_code).first()
+    if not record: raise HTTPException(status_code=404,detail="Engine not found")
+    new_status=payload.get("status")
+    if new_status not in ("registered","active","paused"):
+        raise HTTPException(status_code=422,detail="status must be registered, active or paused")
+    record.status=new_status
+    db.commit()
+    record_event(db,"engine_status_changed","CORE",f"Engine {engine_code} status changed",{"engine_code":engine_code,"status":new_status})
+    return {"code":record.engine_code,"status":record.status}
+
 router.include_router(admin)
