@@ -9,6 +9,8 @@ class Settings:
     API_TOKEN=os.getenv("ARTEX_API_TOKEN","")
     BOOTSTRAP_ADMIN_USERNAME=os.getenv("ARTEX_ADMIN_USERNAME","")
     BOOTSTRAP_ADMIN_PASSWORD=os.getenv("ARTEX_ADMIN_PASSWORD","")
+    BOOTSTRAP_USER_USERNAME=os.getenv("ARTEX_USER_USERNAME","")
+    BOOTSTRAP_USER_PASSWORD=os.getenv("ARTEX_USER_PASSWORD","")
     CORS_ORIGINS=[x.strip() for x in os.getenv("CORS_ORIGINS","").split(",") if x.strip()]
     API_PREFIX="/api/v1"
 settings=Settings()
