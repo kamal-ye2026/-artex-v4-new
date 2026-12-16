@@ -3,14 +3,14 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.models import AuditEvent,EngineRecord,CaseRecord,TaskRecord,ImprovementProposal,UserRecord
 from app.core.schemas import EventCreate,CaseCreate,TaskCreate,ProposalCreate
-from app.core.security import require_admin
+from app.core.security import require_admin,enforce_same_origin
 from app.core.events import record_event
 from app.engines.eagle import EagleEngine
 from app.engines.intelligence import IntelligenceEngine
 from app.engines.talons import TalonsEngine
 from app.engines.evolution import EvolutionEngine
 router=APIRouter()
-admin=APIRouter(dependencies=[Depends(require_admin)])
+admin=APIRouter(dependencies=[Depends(require_admin),Depends(enforce_same_origin)])
 eagle=EagleEngine();intelligence=IntelligenceEngine();talons=TalonsEngine();evolution=EvolutionEngine()
 @router.get("/public/engines")
 def public_engines(db:Session=Depends(get_db)):
