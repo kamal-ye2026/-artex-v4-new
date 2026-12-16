@@ -9,6 +9,9 @@ router=APIRouter()
 class LoginInput(BaseModel):
     username:str=Field(min_length=3,max_length=80)
     password:str=Field(min_length=12,max_length=200)
+class PasswordChange(BaseModel):
+    current_password:str=Field(min_length=12,max_length=200)
+    new_password:str=Field(min_length=12,max_length=200)
 class UserInput(BaseModel):
     username:str=Field(min_length=3,max_length=80)
     password:str=Field(min_length=12,max_length=200)
@@ -34,6 +37,17 @@ def logout(request:Request,response:Response,db:Session=Depends(get_db)):
 @router.get("/me")
 def me(user:UserRecord=Depends(current_user)):
     return {"id":user.id,"username":user.username,"role":user.role}
+@router.post("/change-password")
+def change_password(payload:PasswordChange,request:Request,db:Session=Depends(get_db),user:UserRecord=Depends(current_user)):
+    enforce_same_origin(request)
+    if not verify_password(payload.current_password,user.password_hash):
+        raise HTTPException(status_code=403,detail="كلمة المرور الحالية غير صحيحة")
+    user.password_hash=hash_password(payload.new_password)
+    raw=request.cookies.get(COOKIE_NAME)
+    digest=hashlib.sha256(raw.encode()).hexdigest() if raw else ""
+    db.query(LoginSession).filter(LoginSession.user_id==user.id,LoginSession.token_hash!=digest).delete()
+    db.commit()
+    return {"message":"تم تغيير كلمة المرور وإغلاق الجلسات الأخرى"}
 @router.post("/users")
 def create_user(payload:UserInput,request:Request,db:Session=Depends(get_db),admin:UserRecord=Depends(require_admin)):
     enforce_same_origin(request)
