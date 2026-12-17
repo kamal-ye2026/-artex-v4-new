@@ -69,3 +69,26 @@ class ImprovementProposal(Base):
     rationale: Mapped[str]=mapped_column(Text)
     status: Mapped[str]=mapped_column(String(30),default="proposed")
     created_at: Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utc_now)
+
+
+class ActionRule(Base):
+    __tablename__ = "action_rules"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    event_type: Mapped[str] = mapped_column(String(100), index=True)
+    action_type: Mapped[str] = mapped_column(String(60))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class ActionExecution(Base):
+    __tablename__ = "action_executions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    rule_id: Mapped[int] = mapped_column(ForeignKey("action_rules.id"), index=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("audit_events.id"), index=True)
+    status: Mapped[str] = mapped_column(String(30), default="pending_approval", index=True)
+    approved_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -272,4 +272,103 @@ def seed_dashboard_demo(db: Session = Depends(get_db)):
         "message": "تمت إضافة بيانات تجريبية آمنة إلى قاعدة البيانات.",
     }
 
+
+@admin.post("/action-rules", status_code=201)
+def create_action_rule(payload: dict, actor: UserRecord = Depends(require_admin), db: Session = Depends(get_db)):
+    from app.core.models import ActionRule
+    name = str(payload.get("name", "")).strip()
+    event_type = str(payload.get("event_type", "")).strip()
+    action_type = str(payload.get("action_type", "")).strip()
+    if len(name) < 3 or len(name) > 120 or len(event_type) < 2 or len(event_type) > 100:
+        raise HTTPException(status_code=422, detail="Invalid rule name or event type")
+    if action_type not in ("flag_event", "create_review_case"):
+        raise HTTPException(status_code=422, detail="Unsupported safe action type")
+    rule = ActionRule(name=name, event_type=event_type, action_type=action_type,
+                      enabled=bool(payload.get("enabled", True)), created_by=actor.username)
+    db.add(rule)
+    db.commit()
+    db.refresh(rule)
+    record_event(db, "action_rule_created", "CORE", f"Action rule {rule.id} created",
+                 {"rule_id": rule.id, "event_type": event_type, "action_type": action_type})
+    return {"rule_id": rule.id, "name": rule.name, "event_type": rule.event_type,
+            "action_type": rule.action_type, "enabled": rule.enabled, "approval_required": True}
+
+
+@admin.get("/action-rules")
+def list_action_rules(db: Session = Depends(get_db)):
+    from app.core.models import ActionRule
+    rows = db.query(ActionRule).order_by(ActionRule.id.desc()).limit(200).all()
+    return {"total": len(rows), "rules": [
+        {"id": r.id, "name": r.name, "event_type": r.event_type, "action_type": r.action_type,
+         "enabled": r.enabled, "created_by": r.created_by, "created_at": r.created_at} for r in rows]}
+
+
+@admin.get("/actions")
+def list_action_executions(limit: int = 100, db: Session = Depends(get_db)):
+    from app.core.models import ActionExecution
+    rows = db.query(ActionExecution).order_by(ActionExecution.id.desc()).limit(max(1, min(limit, 200))).all()
+    return {"total": len(rows), "actions": [
+        {"id": x.id, "rule_id": x.rule_id, "event_id": x.event_id, "status": x.status,
+         "approved_by": x.approved_by, "result": x.result, "created_at": x.created_at,
+         "executed_at": x.executed_at} for x in rows]}
+
+
+@admin.post("/actions/{execution_id}/approve")
+def approve_action(execution_id: int, actor: UserRecord = Depends(require_admin), db: Session = Depends(get_db)):
+    from app.core.models import ActionExecution
+    from app.core.actions import approve_and_execute
+    execution = db.get(ActionExecution, execution_id)
+    if not execution:
+        raise HTTPException(status_code=404, detail="Action execution not found")
+    try:
+        result = approve_and_execute(db, execution, actor.username)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    record_event(db, "action_executed", "TALONS", f"Approved action {execution_id} executed",
+                 {"execution_id": execution_id, "rule_id": execution.rule_id, "event_id": execution.event_id,
+                  "approved_by": actor.username, "result": execution.result})
+    return {"action_id": result.id, "status": result.status, "result": result.result}
+
+
+@admin.get("/reports/operations")
+def operations_report(db: Session = Depends(get_db)):
+    from collections import Counter
+    from app.core.models import ActionExecution
+    events = db.query(AuditEvent).order_by(AuditEvent.id.desc()).limit(500).all()
+    tasks = db.query(TaskRecord).all()
+    executions = db.query(ActionExecution).all()
+    statuses = Counter(x.status for x in executions)
+    event_types = Counter(x.event_type for x in events)
+    completed = sum(1 for t in tasks if t.status == "completed")
+    pending = sum(1 for x in executions if x.status == "pending_approval")
+    return {
+        "generated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+        "pipeline": ["raw_data", "signals", "approved_actions", "analysis", "decision"],
+        "raw_data": {"events_sampled": len(events), "tasks_total": len(tasks)},
+        "statistics": {"event_types": dict(event_types), "tasks_completed": completed,
+                       "actions_total": len(executions), "actions_by_status": dict(statuses)},
+        "decision": {"status": "review_required" if pending else "informational",
+                     "recommendation": "راجع الإجراءات المعلقة قبل اعتمادها." if pending else "لا توجد إجراءات معلقة للموافقة.",
+                     "pending_approvals": pending, "automated_external_changes": False},
+        "limitations": "توصيات تشغيلية مبنية على قواعد واضحة؛ لا تمثل حكماً استخباراتياً مؤكداً."
+    }
+
+
+@admin.get("/reports/operations.csv")
+def export_operations_csv(db: Session = Depends(get_db)):
+    import csv
+    from io import StringIO
+    from fastapi.responses import StreamingResponse
+    from app.core.models import ActionExecution
+    buffer = StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["record_type", "id", "status_or_type", "source_or_approver", "created_at"])
+    for event in db.query(AuditEvent).order_by(AuditEvent.id.desc()).limit(1000).all():
+        writer.writerow(["event", event.id, event.event_type, event.source, event.created_at])
+    for action in db.query(ActionExecution).order_by(ActionExecution.id.desc()).limit(1000).all():
+        writer.writerow(["action", action.id, action.status, action.approved_by or "", action.created_at])
+    buffer.seek(0)
+    return StreamingResponse(iter([buffer.getvalue()]), media_type="text/csv",
+                             headers={"Content-Disposition": "attachment; filename=artex-operations-report.csv"})
+
 router.include_router(admin)
