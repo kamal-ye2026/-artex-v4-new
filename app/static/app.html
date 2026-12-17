@@ -1,1 +1,47 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ARTEX | المستخدم</title><style>body{margin:0;background:#0b1220;color:#eef4ff;font:15px Tahoma;padding:18px}main{max-width:850px;margin:auto}.card{background:#142238;border:1px solid #30445d;border-radius:15px;padding:17px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.item{background:#0d1929;padding:13px;border-radius:10px}.muted{color:#9aacc3;font-size:13px}button{background:#344b68;color:white;border:0;border-radius:9px;padding:11px 15px}h1{font-size:21px}</style></head><body><main><h1>ARTEX — واجهة المستخدم</h1><p class="muted" id="who">التحقق من الجلسة...</p><section class="card"><h3>حالة المنظومة</h3><div class="grid" id="metrics"></div></section><section class="card"><h3>المحركات المتاحة</h3><div class="grid" id="engines"></div></section><section class="card"><h3>تغيير كلمة المرور</h3><label>كلمة المرور الحالية</label><input id="currentpass" type="password" minlength="12"><label>كلمة المرور الجديدة (12 حرفاً على الأقل)</label><input id="newpass" type="password" minlength="12"><button id="changePass">تحديث كلمة المرور</button><p id="passmsg" class="muted"></p></section><button id="logout">تسجيل الخروج</button></main><script>async function init(){let me=await fetch('/api/v1/auth/me');if(!me.ok){location.href='/login';return}let u=await me.json();if(u.role==='admin'){location.href='/admin';return}who.textContent='مرحباً '+u.username+' — صلاحية مستخدم عادي';let [e,m]=await Promise.all([fetch('/api/v1/public/engines').then(x=>x.json()),fetch('/api/v1/public/metrics').then(x=>x.json())]);engines.innerHTML=e.engines.map(x=>'<div class="item"><b>'+x.code+'</b><p class="muted">'+x.name+'</p><small>'+x.status+'</small></div>').join('');metrics.innerHTML=Object.entries(m).map(([k,v])=>'<div class="item"><span class="muted">'+k+'</span><h2>'+v+'</h2></div>').join('')}changePass.onclick=async()=>{try{let r=await fetch('/api/v1/auth/change-password',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({current_password:currentpass.value,new_password:newpass.value})});let d=await r.json();if(!r.ok)throw Error(d.detail||'تعذر تغيير كلمة المرور');passmsg.textContent=d.message;currentpass.value='';newpass.value=''}catch(e){passmsg.textContent=e.message}};logout.onclick=async()=>{await fetch('/api/v1/auth/logout',{method:'POST'});location.href='/login'};init()</script></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARTEX | مساحة المستخدم</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#101f33;--line:#263c58;--muted:#9fb2ca;--blue:#62a5ff;--cyan:#45d6c4}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -15%,#183c62 0,transparent 42%),var(--bg);color:#edf5ff;font:15px Tahoma,Arial;padding:18px}
+main{max-width:1120px;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:23px;margin:0 0 7px}.muted{color:var(--muted);font-size:13px}.card{background:linear-gradient(145deg,#14263d,#0d1a2c);border:1px solid var(--line);border-radius:18px;padding:17px;margin:13px 0;box-shadow:0 12px 35px #0003}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}.metric{background:#0b192a;border:1px solid #263b55;border-radius:13px;padding:14px}.metric b{font-size:25px;display:block;margin-top:8px}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.chart-card{background:#0b192a;border:1px solid #263b55;border-radius:15px;padding:14px;min-width:0}.chart-card h3{font-size:15px;margin:0 0 12px}.chart-wrap{height:230px;position:relative}
+.engines{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.engine{background:#0b192a;border:1px solid #263b55;border-radius:13px;padding:13px}.engine strong{display:block;margin-bottom:7px}.state{font-size:12px;color:var(--cyan)}
+button{border:0;border-radius:10px;padding:11px 16px;background:linear-gradient(120deg,#2878dc,#36a3ce);color:white;font-weight:bold;cursor:pointer}button:disabled{opacity:.6}.statusline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:9px 0}.tag{background:#102d46;border:1px solid #24557a;color:#b8ddff;padding:5px 9px;border-radius:99px;font-size:12px}
+@media(max-width:760px){.grid,.engines{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr}.chart-wrap{height:210px}}
+@media(max-width:390px){body{padding:11px}.grid,.engines{grid-template-columns:1fr 1fr}.metric{padding:11px}.metric b{font-size:21px}}
+</style>
+</head>
+<body><main>
+<div class="top"><div><h1>ARTEX — مساحة المستخدم</h1><div class="muted" id="who">التحقق من الجلسة...</div></div><div><button id="refresh">تحديث البيانات</button> <button id="logout" style="background:#344b68">تسجيل الخروج</button></div></div>
+<section class="card"><div class="statusline"><div><h2 style="margin:0 0 6px;font-size:18px">ملخص المنظومة</h2><span class="muted">مؤشرات مباشرة من قاعدة البيانات</span></div><span class="tag" id="updated">جارٍ التحميل</span></div><div class="grid" id="metrics"></div></section>
+<section class="card"><h2 style="font-size:18px;margin-top:0">حالة المحركات الأربعة</h2><div class="engines" id="engines"></div></section>
+<section class="card"><h2 style="font-size:18px;margin-top:0">الرسوم البيانية التفاعلية</h2><div class="charts">
+<div class="chart-card"><h3>حالة المحركات</h3><div class="chart-wrap"><canvas id="engineChart"></canvas></div></div>
+<div class="chart-card"><h3>إحصائيات المهام</h3><div class="chart-wrap"><canvas id="taskChart"></canvas></div></div>
+<div class="chart-card" style="grid-column:1/-1"><h3>النشاط اليومي — آخر 7 أيام</h3><div class="chart-wrap"><canvas id="activityChart"></canvas></div></div>
+</div></section><p class="muted" id="message">يتم تحديث البيانات عند الطلب، ويمكن تحديثها من الزر أعلى الصفحة.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);let charts={};
+async function api(path){const r=await fetch(path,{credentials:"same-origin"});if(!r.ok)throw Error("تعذر تحميل البيانات ("+r.status+")");return r.json()}
+function drawChart(id,type,data,options){if(charts[id])charts[id].destroy();charts[id]=new Chart($(id),{type,data,options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:"#dceaff",font:{family:"Tahoma"}}}},...options}})}
+function render(d){
+const counts=[d.totals.events,d.totals.cases,d.tasks.total,d.engines.length];
+$("metrics").innerHTML=[["الأحداث المسجلة",counts[0]],["الحالات",counts[1]],["المهام",counts[2]],["المحركات",counts[3]]].map(x=>'<div class="metric"><span class="muted">'+x[0]+'</span><b>'+x[1]+'</b></div>').join("");
+$("engines").innerHTML=d.engines.map(e=>'<div class="engine"><strong>'+e.code+'</strong><div class="muted">'+e.name+'</div><div class="state">'+({active:"نشط",registered:"مسجل",paused:"متوقف مؤقتاً"}[e.status]||e.status)+'</div></div>').join("");
+const statusCounts={active:d.engines.filter(x=>x.status==="active").length,registered:d.engines.filter(x=>x.status==="registered").length,paused:d.engines.filter(x=>x.status==="paused").length};
+drawChart("engineChart","doughnut",{labels:["نشط","مسجل","متوقف مؤقتاً"],datasets:[{data:[statusCounts.active,statusCounts.registered,statusCounts.paused],backgroundColor:["#35c99b","#5e9cff","#e6a34a"],borderWidth:0}]},{});
+drawChart("taskChart","doughnut",{labels:["جديدة","قيد التنفيذ","مكتملة"],datasets:[{data:[d.tasks.new,d.tasks.in_progress,d.tasks.completed],backgroundColor:["#e6a34a","#5e9cff","#35c99b"],borderWidth:0}]},{});
+drawChart("activityChart","line",{labels:d.activity.labels.map(x=>new Date(x+"T00:00:00").toLocaleDateString("ar",{weekday:"short",day:"numeric"})),datasets:[{label:"الأحداث",data:d.activity.values,borderColor:"#62a5ff",backgroundColor:"rgba(98,165,255,.16)",fill:true,tension:.35,pointRadius:4,pointBackgroundColor:"#45d6c4"}]},{scales:{x:{ticks:{color:"#9fb2ca"},grid:{color:"rgba(150,180,220,.08)"}},y:{beginAtZero:true,ticks:{color:"#9fb2ca",precision:0},grid:{color:"rgba(150,180,220,.08)"}}}});
+$("updated").textContent="آخر تحديث: "+new Date(d.generated_at).toLocaleTimeString("ar");
+}
+async function refresh(){const b=$("refresh");b.disabled=true;try{const me=await api("/api/v1/auth/me");if(me.role==="admin"){location.href="/admin";return}$("who").textContent="مرحباً "+me.username+" — حساب مستخدم";render(await api("/api/v1/public/dashboard/charts"));$("message").textContent="تم تحميل المؤشرات من PostgreSQL بنجاح."}catch(e){$("message").textContent=e.message;if(e.message.includes("401")||e.message.includes("403"))location.href="/login"}finally{b.disabled=false}}
+$("refresh").onclick=refresh;$("logout").onclick=async()=>{await fetch("/api/v1/auth/logout",{method:"POST",credentials:"same-origin"});location.href="/login"};
+refresh();
+</script></body></html>
