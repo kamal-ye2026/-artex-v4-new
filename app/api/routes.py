@@ -119,7 +119,6 @@ def update_engine_status(engine_code:str,payload:dict,db:Session=Depends(get_db)
     record_event(db,"engine_status_changed","CORE",f"Engine {engine_code} status changed",{"engine_code":engine_code,"status":new_status})
     return {"code":record.engine_code,"status":record.status}
 
-router.include_router(admin)
 
 
 def build_dashboard_charts(db: Session):
@@ -265,3 +264,5 @@ def seed_dashboard_demo(db: Session = Depends(get_db)):
         "tasks": len(task_samples),
         "message": "تمت إضافة بيانات تجريبية آمنة إلى قاعدة البيانات.",
     }
+
+router.include_router(admin)
