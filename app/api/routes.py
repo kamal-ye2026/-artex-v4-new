@@ -147,7 +147,7 @@ def build_dashboard_charts(db: Session):
         ],
         "tasks": {
             "new": sum(1 for item in tasks if item.status == "pending_approval"),
-            "in_progress": sum(1 for item in tasks if item.status == "approved"),
+            "in_progress": sum(1 for item in tasks if item.status in ("approved", "in_progress")),
             "completed": sum(1 for item in tasks if item.status == "completed"),
             "total": len(tasks),
         },
@@ -238,8 +238,8 @@ def seed_dashboard_demo(db: Session = Depends(get_db)):
     task_samples = [
         (0, "مراجعة سجل الأحداث التجريبي", "pending_approval", None, None),
         (0, "التحقق من سلامة المؤشرات", "pending_approval", None, None),
-        (1, "تحليل مجموعة بيانات اصطناعية", "approved", "demo-admin", None),
-        (1, "مراجعة نتائج التحليل", "approved", "demo-admin", None),
+        (1, "تحليل مجموعة بيانات اصطناعية", "in_progress", "demo-admin", None),
+        (1, "مراجعة نتائج التحليل", "in_progress", "demo-admin", None),
         (2, "تجهيز ملخص المهام", "completed", "demo-admin", now - timedelta(days=1)),
         (2, "تحديث لوحة المؤشرات", "completed", "demo-admin", now - timedelta(hours=5)),
         (3, "اقتراح تحسين تجريبي", "pending_approval", None, None),
