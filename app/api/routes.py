@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.models import AuditEvent,EngineRecord,CaseRecord,TaskRecord,ImprovementProposal,UserRecord
 from app.core.schemas import EventCreate,CaseCreate,TaskCreate,ProposalCreate
-from app.core.security import require_admin,enforce_same_origin
+from app.core.security import require_admin,enforce_same_origin,current_user
 from app.core.events import record_event
 from app.engines.eagle import EagleEngine
 from app.engines.intelligence import IntelligenceEngine
@@ -166,6 +166,12 @@ def build_dashboard_charts(db: Session):
 @router.get("/public/dashboard/charts")
 def public_dashboard_charts(db: Session = Depends(get_db)):
     return build_dashboard_charts(db)
+
+
+@router.post("/public/events", status_code=201, dependencies=[Depends(enforce_same_origin)])
+def create_user_event(payload: EventCreate, actor: UserRecord = Depends(current_user), db: Session = Depends(get_db)):
+    event = record_event(db, "user_submission", "USER_PORTAL", payload.description, {"actor": actor.username, "submitted_type": payload.event_type, "details": payload.details})
+    return {"message": "Event registered", "event_id": event.id}
 
 
 @admin.get("/dashboard/charts")
