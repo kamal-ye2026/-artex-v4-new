@@ -120,3 +120,148 @@ def update_engine_status(engine_code:str,payload:dict,db:Session=Depends(get_db)
     return {"code":record.engine_code,"status":record.status}
 
 router.include_router(admin)
+
+
+def build_dashboard_charts(db: Session):
+    from datetime import datetime, timedelta, timezone
+    from collections import Counter
+
+    engines = db.query(EngineRecord).order_by(EngineRecord.id).all()
+    tasks = db.query(TaskRecord).all()
+    events = db.query(AuditEvent).all()
+    today = datetime.now(timezone.utc).date()
+    days = [today - timedelta(days=offset) for offset in range(6, -1, -1)]
+    daily_counts = Counter()
+    for event in events:
+        created = event.created_at
+        if created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+        day = created.astimezone(timezone.utc).date()
+        if day in days:
+            daily_counts[day] += 1
+
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "engines": [
+            {"code": item.engine_code, "name": item.engine_name, "status": item.status}
+            for item in engines
+        ],
+        "tasks": {
+            "new": sum(1 for item in tasks if item.status == "pending_approval"),
+            "in_progress": sum(1 for item in tasks if item.status == "approved"),
+            "completed": sum(1 for item in tasks if item.status == "completed"),
+            "total": len(tasks),
+        },
+        "activity": {
+            "labels": [day.isoformat() for day in days],
+            "values": [daily_counts[day] for day in days],
+        },
+        "totals": {
+            "events": len(events),
+            "cases": db.query(CaseRecord).count(),
+            "tasks": len(tasks),
+        },
+    }
+
+
+@router.get("/public/dashboard/charts")
+def public_dashboard_charts(db: Session = Depends(get_db)):
+    return build_dashboard_charts(db)
+
+
+@admin.get("/dashboard/charts")
+def admin_dashboard_charts(db: Session = Depends(get_db)):
+    return build_dashboard_charts(db)
+
+
+@admin.post("/dashboard/seed-demo")
+def seed_dashboard_demo(db: Session = Depends(get_db)):
+    from datetime import datetime, timedelta, timezone
+    from app.core.models import utc_now
+
+    batch = "artex-dashboard-demo-v1"
+    existing = db.query(AuditEvent).all()
+    if any((event.details or {}).get("seed_batch") == batch for event in existing):
+        return {"seeded": False, "message": "بيانات العرض التجريبية موجودة مسبقاً.", "batch": batch}
+
+    now = utc_now()
+    engine_statuses = {
+        "EAGLE": "active",
+        "INTELLIGENCE": "active",
+        "TALONS": "active",
+        "EVOLUTION": "registered",
+    }
+    for code, status in engine_statuses.items():
+        record = db.query(EngineRecord).filter_by(engine_code=code).first()
+        if record:
+            record.status = status
+
+    sample_events = [
+        ("demo_system_check", "EAGLE", "فحص تجريبي لحالة الاستقبال", 6),
+        ("demo_analysis", "INTELLIGENCE", "تحليل تجريبي لبيانات اصطناعية", 5),
+        ("demo_case_created", "CORE", "إنشاء حالة عرض تجريبية", 4),
+        ("demo_task_approved", "TALONS", "اعتماد مهمة تجريبية", 3),
+        ("demo_engine_update", "CORE", "تحديث حالة محرك تجريبي", 2),
+        ("demo_task_completed", "TALONS", "إكمال مهمة تجريبية", 1),
+        ("demo_dashboard_ready", "EVOLUTION", "تجهيز لوحة المؤشرات التجريبية", 0),
+    ]
+    event_rows = []
+    for event_type, source, description, days_ago in sample_events:
+        event_rows.append(AuditEvent(
+            event_type=event_type,
+            source=source,
+            description=description,
+            details={"demo": True, "seed_batch": batch},
+            created_at=now - timedelta(days=days_ago, hours=2),
+        ))
+    db.add_all(event_rows)
+    db.flush()
+
+    case_rows = []
+    for index, title in enumerate([
+        "حالة تجريبية: فحص النظام",
+        "حالة تجريبية: مراجعة التحليل",
+        "حالة تجريبية: متابعة المهام",
+        "حالة تجريبية: تحسين الأداء",
+    ]):
+        case_rows.append(CaseRecord(
+            title=title,
+            description="سجل اصطناعي للعرض واختبار الرسوم البيانية فقط.",
+            priority=["P2", "P3", "P1", "P4"][index],
+            status="open",
+            source_event_id=event_rows[index].id,
+            created_at=now - timedelta(days=6-index),
+            updated_at=now,
+        ))
+    db.add_all(case_rows)
+    db.flush()
+
+    task_samples = [
+        (0, "مراجعة سجل الأحداث التجريبي", "pending_approval", None, None),
+        (0, "التحقق من سلامة المؤشرات", "pending_approval", None, None),
+        (1, "تحليل مجموعة بيانات اصطناعية", "approved", "demo-admin", None),
+        (1, "مراجعة نتائج التحليل", "approved", "demo-admin", None),
+        (2, "تجهيز ملخص المهام", "completed", "demo-admin", now - timedelta(days=1)),
+        (2, "تحديث لوحة المؤشرات", "completed", "demo-admin", now - timedelta(hours=5)),
+        (3, "اقتراح تحسين تجريبي", "pending_approval", None, None),
+    ]
+    for case_index, title, status, approver, completed_at in task_samples:
+        db.add(TaskRecord(
+            case_id=case_rows[case_index].id,
+            title=title,
+            description="مهمة اصطناعية لاختبار الواجهة؛ لا تنفذ أي إجراء خارجي.",
+            status=status,
+            approved_by=approver,
+            completed_at=completed_at,
+            created_at=now - timedelta(days=(case_index + 1)),
+        ))
+
+    db.commit()
+    return {
+        "seeded": True,
+        "batch": batch,
+        "events": len(event_rows),
+        "cases": len(case_rows),
+        "tasks": len(task_samples),
+        "message": "تمت إضافة بيانات تجريبية آمنة إلى قاعدة البيانات.",
+    }
