@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from app.core.models import ActionRule, ActionExecution
+from app.core.models import ActionRule, ActionExecution, AuditEvent
 
 
 def queue_matching_actions(db, event):
@@ -30,7 +30,7 @@ def approve_and_execute(db, execution, approver):
     if execution.status != "pending_approval":
         raise ValueError("Action is not awaiting approval")
     rule = db.get(ActionRule, execution.rule_id)
-    event = db.get(__import__("app.core.models", fromlist=["AuditEvent"]).AuditEvent, execution.event_id)
+    event = db.get(AuditEvent, execution.event_id)
     if not rule or not event or not rule.enabled:
         raise ValueError("Action rule or source event is unavailable")
     if rule.action_type == "flag_event":
