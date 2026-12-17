@@ -16,14 +16,14 @@ class TalonsEngine(EngineBase):
         return task
 
     def approve_task(self, db, task, approver: str):
-        task.status = "approved"
+        task.status = "in_progress"
         task.approved_by = approver
         db.commit()
         db.refresh(task)
         return task
 
     def complete_task(self, db, task):
-        if task.status != "approved":
+        if task.status not in ("approved", "in_progress"):
             raise ValueError("Task must be approved before completion")
         task.status = "completed"
         task.completed_at = datetime.now(timezone.utc)
