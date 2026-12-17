@@ -9,7 +9,7 @@ from app.core.models import EngineRecord, UserRecord
 from app.core.registry import get_engines
 from app.core.security import hash_password, current_user, require_admin
 from app.core.auth import router as auth_router
-from app.api.routes import router as api_router
+from app.api.routes import router as api_router, seed_dashboard_demo
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -28,6 +28,7 @@ async def lifespan(app: FastAPI):
             if standard_user is None:
                 db.add(UserRecord(username=settings.BOOTSTRAP_USER_USERNAME, password_hash=hash_password(settings.BOOTSTRAP_USER_PASSWORD), role="user", is_active=True))
         db.commit()
+        seed_dashboard_demo(db)
     finally:
         db.close()
     yield
