@@ -1,10 +1,10 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy import text
 from app.core.config import settings
-from app.core.database import Base, engine, SessionLocal
+from app.core.database import Base, engine, SessionLocal, get_db
 from app.core.models import EngineRecord, UserRecord
 from app.core.registry import get_engines
 from app.core.security import hash_password, current_user, require_admin
@@ -47,13 +47,24 @@ def login_page():
     return FileResponse(static / "login.html", media_type="text/html")
 
 @app.get("/app", include_in_schema=True)
-def user_app(user=Depends(current_user)):
+def user_app(request: Request, db=Depends(get_db)):
+    try:
+        user = current_user(request, db)
+    except HTTPException:
+        return RedirectResponse("/login", status_code=303)
     if user.role != "user":
         raise HTTPException(status_code=403, detail="واجهة المستخدم العادي فقط")
     return FileResponse(static / "app.html", media_type="text/html")
 
 @app.get("/admin", include_in_schema=True)
-def admin_app(user=Depends(require_admin)):
+def admin_app(request: Request, db=Depends(get_db)):
+    try:
+        user = current_user(request, db)
+        require_admin(user)
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            return RedirectResponse("/login", status_code=303)
+        raise
     return FileResponse(static / "admin.html", media_type="text/html")
 
 @app.get("/health")
