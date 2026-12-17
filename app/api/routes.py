@@ -141,6 +141,7 @@ def build_dashboard_charts(db: Session):
 
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "demo_seeded": any((event.details or {}).get("seed_batch") == "artex-dashboard-demo-v1" for event in events),
         "engines": [
             {"code": item.engine_code, "name": item.engine_name, "status": item.status}
             for item in engines
