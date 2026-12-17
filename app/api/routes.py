@@ -71,6 +71,30 @@ def complete_task(task_id:int,db:Session=Depends(get_db)):
     except ValueError as exc:raise HTTPException(409,str(exc))
     record_event(db,"task_completed","TALONS",f"Task {task_id} completed",{"task_id":task_id})
     return {"task_id":updated.id,"status":updated.status}
+@admin.get("/dashboard/summary")
+def dashboard_summary(db:Session=Depends(get_db)):
+    events=db.query(AuditEvent).order_by(AuditEvent.id.desc()).all()
+    tasks=db.query(TaskRecord).all()
+    cases_total=db.query(CaseRecord).count()
+    proposals_total=db.query(ImprovementProposal).count()
+    engines=db.query(EngineRecord).order_by(EngineRecord.id).all()
+    completed=sum(1 for task in tasks if task.status=="completed")
+    security_types=("intrusion","unauthorized","auth_failed","login_failed","access_denied","security_alert")
+    security_events=[event for event in events if any(token in event.event_type.lower() for token in security_types)]
+    analysis_total=sum(1 for event in events if event.event_type=="analysis_completed")
+    return {
+        "generated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+        "core":{"status":"attention" if security_events else "operational","decision":"مراجعة أمنية مطلوبة" if security_events else "لا توجد أحداث أمنية مسجلة ضمن سجل التدقيق الحالي"},
+        "overview":{"events_total":len(events),"cases_total":cases_total,"tasks_total":len(tasks),"engines_total":len(engines)},
+        "engines":[
+            {"code":"EAGLE","name":"الرصد والاستقبال","value":len(events),"unit":"حدث","meaning":"إجمالي الأحداث المحفوظة في سجل التدقيق"},
+            {"code":"INTELLIGENCE","name":"التحليل","value":analysis_total,"unit":"تحليل","meaning":"أحداث التحليل المكتملة والمسجلة"},
+            {"code":"TALONS","name":"التنفيذ","value":completed,"unit":"مهمة مكتملة","meaning":"المهام التي حالتها completed","completion_rate":round(completed/len(tasks)*100,1) if tasks else None},
+            {"code":"EVOLUTION","name":"التطوير","value":proposals_total,"unit":"مقترح","meaning":"مقترحات التحسين المحفوظة"}
+        ],
+        "precision":{"latency_ms":None,"analysis_quality_rate":None,"intrusion_events":len(security_events) if security_events else None},
+        "data_notes":{"latency_ms":"لا توجد قياسات زمن استجابة محفوظة حتى الآن","analysis_quality_rate":"لا توجد نتائج تقييم مرجعية موثقة","intrusion_events":"لا توجد أحداث أمنية مطابقة مسجلة" if not security_events else "عدد أحداث أمنية مسجلة؛ لا يعني وحده تأكيد اختراق"}
+    }
 @admin.get("/metrics")
 def metrics(db:Session=Depends(get_db)):return evolution.summarize_metrics(db.query(AuditEvent).count(),db.query(CaseRecord).count(),db.query(TaskRecord).count())
 @admin.post("/improvements",status_code=201)
