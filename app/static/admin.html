@@ -16,6 +16,22 @@ button{font-weight:700;transition:transform .15s,filter .15s}button:hover{filter
 .section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 #commandDashboard{border-color:#3c6b9d}
 @media(max-width:700px){body{padding:10px}.top{top:0}.workspace-nav{top:68px;margin:0 -2px}.card{padding:13px}.workspace-panel{scroll-margin-top:125px}}
+</style><style>
+/* ARTEX advanced analytics */
+.analytics-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+.analytics-toolbar select{max-width:180px;margin:0}
+.analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.analytics-card{position:relative;min-width:0;padding:17px;border:1px solid #294765;border-radius:17px;background:linear-gradient(145deg,rgba(20,43,68,.96),rgba(9,23,39,.98));box-shadow:0 12px 30px rgba(0,0,0,.18);overflow:hidden}
+.analytics-card:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,#42d7c3,#4c91f5);opacity:.8}
+.analytics-card h4{font-size:14px;margin:0 0 4px;color:#edf6ff}
+.analytics-sub{font-size:11px;color:#91a9c4;margin-bottom:12px}
+.analytics-wrap{height:260px;position:relative}
+.analytics-card.wide{grid-column:1/-1}
+.analytics-card.wide .analytics-wrap{height:300px}
+.analytics-foot{font-size:11px;color:#91a9c4;margin-top:8px}
+.analytics-empty{display:none;color:#9fb2ca;text-align:center;padding:28px}
+.analytics-loading{opacity:.55;pointer-events:none}
+@media(max-width:720px){.analytics-grid{grid-template-columns:1fr}.analytics-card.wide{grid-column:auto}.analytics-wrap{height:235px}.analytics-card.wide .analytics-wrap{height:245px}body{padding:10px}.analytics-card{padding:13px}}
 </style></head><body><main><div class="top"><div><h1>ARTEX — لوحة المدير</h1><p class="muted" id="who">التحقق من الصلاحيات...</p></div><div><button id="refresh" class="secondary">تحديث البيانات</button><button id="seedDemo" class="green">إضافة بيانات تجريبية آمنة</button><button id="logout" class="danger">تسجيل الخروج</button></div></div>
 <nav class="workspace-nav" aria-label="التنقل الرئيسي">
 <button type="button" data-panel="commandDashboard" aria-current="page">نظرة عامة</button>
@@ -31,12 +47,18 @@ button{font-weight:700;transition:transform .15s,filter .15s}button:hover{filter
 <button type="button" data-panel="auditPanel">سجل التدقيق</button>
 </nav>
 <section class="card workspace-panel" id="commandDashboard"><div class="top"><div><h2>ARTEX V4 · لوحة القيادة المركزية</h2><p class="muted">المراقبة العامة ← المحرك ← المؤشر الدقيق</p></div><span class="muted" id="dashUpdated">بانتظار البيانات</span></div><div class="grid" id="dashOverview"></div><div class="core-layout" style="margin-top:12px"><div class="engine-stack" id="dashLeft"></div><div class="core-center"><strong>ARTEX CORE</strong><p id="coreDecision" class="muted">تجميع البيانات واتخاذ القرار</p><span class="muted-small" id="coreStatus">—</span></div><div class="engine-stack" id="dashRight"></div></div><div class="top" style="margin-top:14px"><h3>المؤشرات الدقيقة</h3><select id="dashLevel" style="max-width:190px"><option value="overview">المراقبة العامة</option><option value="engines">تفاصيل المحركات</option><option value="precision">المؤشرات الدقيقة</option></select></div><div class="precision-grid" id="dashPrecision"></div><p class="muted-small">القيمة غير المتاحة تظهر «لا توجد بيانات». لا تُحسب جودة التحليل أو زمن الاستجابة أو التسلل من دون مصدر موثق.</p></section>
-<section class="card workspace-panel" id="chartsPanel"><div class="top"><div><h3>الرسوم البيانية المباشرة</h3><p class="muted">المحركات والمهام والنشاط اليومي من PostgreSQL</p></div><span class="muted" id="chartsUpdated">—</span></div>
-<div class="live-charts">
-<div class="live-chart"><h4>حالة المحركات الأربعة</h4><div class="live-chart-wrap"><canvas id="adminEngineChart"></canvas></div></div>
-<div class="live-chart"><h4>حالة المهام</h4><div class="live-chart-wrap"><canvas id="adminTaskChart"></canvas></div></div>
-<div class="live-chart" style="grid-column:1/-1"><h4>النشاط اليومي — آخر 7 أيام</h4><div class="live-chart-wrap"><canvas id="adminActivityChart"></canvas></div></div>
-</div><p class="seed-note" id="seedMessage">البيانات التجريبية اختيارية ومعلّمة داخل سجل التدقيق.</p></section>
+<section class="card workspace-panel" id="chartsPanel">
+<div class="top"><div><h3>مركز التحليلات المتقدمة</h3><p class="muted">قراءة مباشرة لسجلات ARTEX وبيانات PostgreSQL — دون مؤشرات مصطنعة</p></div><span class="muted" id="chartsUpdated">بانتظار البيانات</span></div>
+<div class="analytics-toolbar"><label for="chartRange">النطاق الزمني</label><select id="chartRange"><option value="7">آخر 7 أيام</option><option value="30" selected>آخر 30 يوماً</option><option value="90">آخر 90 يوماً</option></select><button id="chartReload" class="secondary">تحديث الرسوم</button><span class="analytics-foot" id="chartDataNote">المصدر: قاعدة البيانات الحالية</span></div>
+<div class="analytics-grid" id="analyticsGrid">
+<div class="analytics-card"><h4>جاهزية المحركات الأربعة</h4><div class="analytics-sub">توزيع الحالات المسجلة لكل محرك</div><div class="analytics-wrap"><canvas id="adminEngineChart"></canvas></div></div>
+<div class="analytics-card"><h4>مسار إنجاز المهام</h4><div class="analytics-sub">جديدة · قيد التنفيذ · مكتملة · حالات أخرى</div><div class="analytics-wrap"><canvas id="adminTaskChart"></canvas></div></div>
+<div class="analytics-card wide"><h4>منحنى النشاط التشغيلي</h4><div class="analytics-sub">عدد الأحداث المسجلة يومياً خلال النطاق المختار</div><div class="analytics-wrap"><canvas id="adminActivityChart"></canvas></div></div>
+<div class="analytics-card"><h4>أكثر أنواع الأحداث</h4><div class="analytics-sub">أعلى 8 أنواع حسب عدد السجلات</div><div class="analytics-wrap"><canvas id="adminEventTypesChart"></canvas></div></div>
+<div class="analytics-card"><h4>أولويات الحالات</h4><div class="analytics-sub">توزيع الحالات حسب مستوى الأولوية</div><div class="analytics-wrap"><canvas id="adminCasePriorityChart"></canvas></div></div>
+<div class="analytics-card wide"><h4>مصادر الأحداث</h4><div class="analytics-sub">حجم السجلات الواردة من كل مصدر</div><div class="analytics-wrap"><canvas id="adminSourcesChart"></canvas></div></div>
+</div><p class="analytics-foot">تنبيه: الرسوم تعرض السجلات الموجودة فعلياً. غياب البيانات يظهر صفراً ولا يتم اختلاق قياسات للأداء أو جودة التحليل.</p>
+</section>
 <section class="card workspace-panel" id="securityPanel"><h3>تغيير كلمة المرور</h3><label>كلمة المرور الحالية</label><input id="currentpass" type="password" minlength="12"><label>كلمة المرور الجديدة (12 حرفاً على الأقل)</label><input id="newpassword" type="password" minlength="12"><button id="changePass">تحديث كلمة المرور</button><p id="passmsg" class="muted"></p></section><section class="card workspace-panel" id="enginesPanel"><h3>إدارة المحركات الأربعة</h3><div id="engines" class="grid"></div><p class="muted">تغيير الحالة هنا يدير سجل المحركات في النظام، ولا يعني إيقاف عملية تشغيل مستقلة.</p></section>
 <section class="card workspace-panel" id="usersPanel"><h3>إدارة المستخدمين</h3><div class="row"><div><label>اسم المستخدم</label><input id="newname" minlength="3"></div><div><label>كلمة المرور (12 حرفاً على الأقل)</label><input id="newpass" type="password"></div><div><label>الصلاحية</label><select id="newrole"><option value="user">مستخدم عادي</option><option value="admin">مدير</option></select></div></div><button id="adduser">إنشاء الحساب</button><div id="users" class="grid"></div><div class="msg" id="usermsg"></div></section>
 <section class="card workspace-panel" id="eventsPanel"><h3>تسجيل حدث وتحليله</h3><div class="row"><div><label>نوع الحدث</label><input id="eventtype" value="manual_event"></div><div><label>المصدر</label><input id="eventsource" value="admin_dashboard"></div></div><label>الوصف</label><textarea id="eventdesc"></textarea><button id="addevent" class="green">تسجيل الحدث</button><div class="row"><div><label>رقم الحدث للتحليل</label><input id="analyzeid" type="number"></div><div><button id="analyze">تحليل الحدث</button></div></div><div class="msg" id="eventmsg"></div></section>
@@ -68,13 +90,21 @@ const p=[["زمن الاستجابة",d.precision.latency_ms===null?"لا توج
 $("dashPrecision").innerHTML=p.map(x=>'<div class="precision-item"><b>'+x[0]+'</b><div class="metric-num">'+x[1]+'</div><div class="muted-small">'+x[2]+'</div></div>').join("");
 }
 async function loadDashboard(){renderDashboard(await api("/dashboard/summary"))}
-function paintChart(id,type,data,options={}){if(dashboardCharts[id])dashboardCharts[id].destroy();dashboardCharts[id]=new Chart($(id),{type,data,options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:"#dceaff",font:{family:"Tahoma"}}}},...options}})}
-async function loadCharts(){const d=await api("/dashboard/charts");const states={active:d.engines.filter(x=>x.status==="active").length,registered:d.engines.filter(x=>x.status==="registered").length,paused:d.engines.filter(x=>x.status==="paused").length};
-paintChart("adminEngineChart","doughnut",{labels:["نشط","مسجل","متوقف مؤقتاً"],datasets:[{data:[states.active,states.registered,states.paused],backgroundColor:["#35c99b","#5e9cff","#e6a34a"],borderWidth:0}]});
-paintChart("adminTaskChart","doughnut",{labels:["جديدة","قيد التنفيذ","مكتملة"],datasets:[{data:[d.tasks.new,d.tasks.in_progress,d.tasks.completed],backgroundColor:["#e6a34a","#5e9cff","#35c99b"],borderWidth:0}]});
-paintChart("adminActivityChart","line",{labels:d.activity.labels.map(x=>new Date(x+"T00:00:00").toLocaleDateString("ar",{weekday:"short",day:"numeric"})),datasets:[{label:"الأحداث",data:d.activity.values,borderColor:"#62a5ff",backgroundColor:"rgba(98,165,255,.16)",fill:true,tension:.35,pointRadius:4,pointBackgroundColor:"#45d6c4"}]},{scales:{x:{ticks:{color:"#9aacc3"},grid:{color:"rgba(150,180,220,.08)"}},y:{beginAtZero:true,ticks:{color:"#9aacc3",precision:0},grid:{color:"rgba(150,180,220,.08)"}}}});
-$("chartsUpdated").textContent="آخر تحديث: "+new Date(d.generated_at).toLocaleTimeString("ar");
-}
+function paintChart(id,type,data,options={}){if(dashboardCharts[id])dashboardCharts[id].destroy();const el=$(id);if(!el)return;dashboardCharts[id]=new Chart(el,{type,data,options:{responsive:true,maintainAspectRatio:false,animation:{duration:650},interaction:{intersect:false,mode:"index"},plugins:{legend:{labels:{color:"#dceaff",usePointStyle:true,boxWidth:8,font:{family:"Tahoma",size:11}}},tooltip:{backgroundColor:"#071525",titleColor:"#fff",bodyColor:"#dceaff",borderColor:"#345879",borderWidth:1,padding:11}},...options}})}
+const chartPalette=["#43d8c4","#5c9dff","#f3b65d","#bb91ff","#f07891","#7ed38d","#6dc9ed","#e6df79"];
+function axisBase(){return{x:{ticks:{color:"#9aacc3",font:{family:"Tahoma",size:10}},grid:{color:"rgba(150,180,220,.07)"}},y:{beginAtZero:true,ticks:{color:"#9aacc3",precision:0,font:{family:"Tahoma",size:10}},grid:{color:"rgba(150,180,220,.09)"}}}}
+async function loadCharts(){const days=Number($("chartRange")?.value||30);const grid=$("analyticsGrid");grid?.classList.add("analytics-loading");try{const d=await api("/dashboard/charts?days="+days);const states=d.engines.reduce((a,x)=>(a[x.status]=(a[x.status]||0)+1,a),{});const taskLabels=d.tasks.labels,taskValues=d.tasks.values;
+paintChart("adminEngineChart","doughnut",{labels:["نشط","مسجل","متوقف مؤقتاً"],datasets:[{data:[states.active||0,states.registered||0,states.paused||0],backgroundColor:["#35c99b","#5c9dff","#e6a34a"],borderColor:"#10243a",borderWidth:3,hoverOffset:7}]},{cutout:"68%",plugins:{legend:{position:"bottom",labels:{color:"#dceaff",usePointStyle:true,boxWidth:8,font:{family:"Tahoma",size:11}}}}});
+paintChart("adminTaskChart","bar",{labels:taskLabels,datasets:[{label:"عدد المهام",data:taskValues,backgroundColor:chartPalette.slice(0,taskValues.length),borderRadius:7,maxBarThickness:42}]},{indexAxis:"y",plugins:{legend:{display:false}},scales:axisBase()});
+paintChart("adminActivityChart","line",{labels:d.activity.labels.map(x=>new Date(x+"T00:00:00").toLocaleDateString("ar",{month:"short",day:"numeric"})),datasets:[{label:"الأحداث المسجلة",data:d.activity.values,borderColor:"#54a6ff",backgroundColor:"rgba(84,166,255,.17)",fill:true,tension:.36,pointRadius:2.5,pointHoverRadius:6,pointBackgroundColor:"#45d6c4",borderWidth:2.5}]},{scales:axisBase(),plugins:{legend:{position:"top",align:"end"}}});
+paintChart("adminEventTypesChart","bar",{labels:d.event_types.labels,datasets:[{label:"السجلات",data:d.event_types.values,backgroundColor:chartPalette,borderRadius:6,maxBarThickness:26}]},{indexAxis:"y",plugins:{legend:{display:false}},scales:axisBase()});
+paintChart("adminCasePriorityChart","doughnut",{labels:d.case_priorities.labels,datasets:[{data:d.case_priorities.values,backgroundColor:["#f07891","#f3b65d","#5c9dff","#43d8c4","#7388a3"],borderColor:"#10243a",borderWidth:3,hoverOffset:7}]},{cutout:"62%",plugins:{legend:{position:"bottom"}}});
+paintChart("adminSourcesChart","bar",{labels:d.sources.labels,datasets:[{label:"الأحداث حسب المصدر",data:d.sources.values,backgroundColor:chartPalette,borderRadius:7,maxBarThickness:34}]},{plugins:{legend:{display:false}},scales:axisBase()});
+$("chartsUpdated").textContent="آخر تحديث: "+new Date(d.generated_at).toLocaleString("ar");$("chartDataNote").textContent="إجمالي الأحداث: "+d.totals.events+" · الحالات: "+d.totals.cases+" · المهام: "+d.totals.tasks;
+}finally{grid?.classList.remove("analytics-loading")}}
+$("chartRange")?.addEventListener("change",()=>loadCharts().catch(e=>alert("تعذر تحميل الرسوم: "+e.message)));
+$("chartReload")?.addEventListener("click",()=>loadCharts().catch(e=>alert("تعذر تحديث الرسوم: "+e.message)));
+setInterval(()=>{if(!document.hidden&&$("chartsPanel")&&!$("chartsPanel").hidden)loadCharts().catch(()=>{});},60000);
 async function refresh(){const [eng,usr,ev,ca,ta,im,rules,actions,report]=await Promise.all([api("/engines"),api("/auth/users"),api("/events"),api("/cases"),api("/tasks"),api("/improvements"),api("/action-rules"),api("/actions"),api("/reports/operations")]);await loadDashboard();await loadCharts();
 $("engines").innerHTML=eng.engines.map(x=>'<div class="item"><b>'+esc(x.code)+'</b><p class="muted">'+esc(x.name)+'</p><span>'+esc(x.status)+'</span><br><select data-engine="'+esc(x.code)+'"><option value="registered">مسجل</option><option value="active">نشط</option><option value="paused">متوقف مؤقتاً</option></select><button data-engine-save="'+esc(x.code)+'">حفظ الحالة</button></div>').join("");
 eng.engines.forEach(x=>{const s=document.querySelector('[data-engine="'+x.code+'"]');if(s)s.value=x.status});
