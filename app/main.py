@@ -40,20 +40,16 @@ static = Path(__file__).parent / "static"
 
 @app.get("/", include_in_schema=False)
 def root():
-    return RedirectResponse("/login")
+    return RedirectResponse("/app")
 
 @app.get("/login", include_in_schema=True)
 def login_page():
     return FileResponse(static / "login.html", media_type="text/html")
 
 @app.get("/app", include_in_schema=True)
-def user_app(request: Request, db=Depends(get_db)):
-    try:
-        user = current_user(request, db)
-    except HTTPException:
-        return RedirectResponse("/login", status_code=303)
-    if user.role != "user":
-        raise HTTPException(status_code=403, detail="واجهة المستخدم العادي فقط")
+def user_app():
+    # Public, read-only user dashboard. Administrative actions remain protected
+    # by the admin router and the /admin page's authenticated admin session.
     return FileResponse(static / "app.html", media_type="text/html")
 
 @app.get("/admin", include_in_schema=True)
