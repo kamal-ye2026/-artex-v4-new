@@ -7,6 +7,8 @@ class Settings:
     ENVIRONMENT=os.getenv("ARTEX_ENV","production")
     DATABASE_URL=os.getenv("DATABASE_URL","sqlite:///./artex.db")
     API_TOKEN=os.getenv("ARTEX_API_TOKEN","")
+    OPENAI_API_KEY=os.getenv("OPENAI_API_KEY","")
+    OPENAI_MODEL=os.getenv("OPENAI_MODEL","gpt-4o-mini")
     BOOTSTRAP_ADMIN_USERNAME=os.getenv("ARTEX_ADMIN_USERNAME","")
     BOOTSTRAP_ADMIN_PASSWORD=os.getenv("ARTEX_ADMIN_PASSWORD","")
     BOOTSTRAP_USER_USERNAME=os.getenv("ARTEX_USER_USERNAME","")

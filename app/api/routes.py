@@ -1,5 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
+from pydantic import BaseModel, Field
+from app.core.config import settings
+import time, json, urllib.request, urllib.error
 from app.core.database import get_db
 from app.core.models import AuditEvent,EngineRecord,CaseRecord,TaskRecord,ImprovementProposal,UserRecord
 from app.core.schemas import EventCreate,CaseCreate,TaskCreate,ProposalCreate
@@ -162,6 +165,9 @@ def build_dashboard_charts(db: Session, days: int = 30):
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "period_days": days,
+        "assistant": {"available": bool(settings.OPENAI_API_KEY), "model": settings.OPENAI_MODEL if settings.OPENAI_API_KEY else None},
+        "runtime": collect_runtime_metrics(),
+        "critical_alerts": count_critical_alerts(events),
         "demo_seeded": any((event.details or {}).get("seed_batch") == "artex-dashboard-demo-v1" for event in events),
         "engines": [
             {"code": item.engine_code, "name": item.engine_name, "status": item.status}
@@ -192,8 +198,122 @@ def build_dashboard_charts(db: Session, days: int = 30):
             "events": len(events),
             "cases": len(cases),
             "tasks": len(tasks),
+            "critical_alerts": count_critical_alerts(events),
         },
     }
+
+
+
+def collect_runtime_metrics():
+    """Return process/container measurements; never fabricate unavailable metrics."""
+    import psutil
+    from pathlib import Path
+    process = psutil.Process()
+    cpu_count = max(psutil.cpu_count() or 1, 1)
+    cpu_percent = round(min(100.0, max(0.0, process.cpu_percent(interval=0.12) / cpu_count)), 1)
+    rss = process.memory_info().rss
+    limit_bytes = None
+    current_bytes = rss
+    try:
+        raw_limit = Path("/sys/fs/cgroup/memory.max").read_text().strip()
+        raw_current = Path("/sys/fs/cgroup/memory.current").read_text().strip()
+        if raw_limit != "max":
+            limit_bytes = int(raw_limit)
+            current_bytes = int(raw_current)
+    except (OSError, ValueError):
+        try:
+            limit_bytes = int(Path("/sys/fs/cgroup/memory/memory.limit_in_bytes").read_text().strip())
+            current_bytes = int(Path("/sys/fs/cgroup/memory/memory.usage_in_bytes").read_text().strip())
+            if limit_bytes > 1 << 60:
+                limit_bytes = None
+                current_bytes = rss
+        except (OSError, ValueError):
+            limit_bytes = None
+            current_bytes = rss
+    memory_percent = round(min(100.0, current_bytes / limit_bytes * 100), 1) if limit_bytes else round(process.memory_percent(), 1)
+    return {
+        "cpu_percent": cpu_percent,
+        "memory_percent": memory_percent,
+        "memory_used_mb": round(current_bytes / 1024 / 1024, 1),
+        "memory_limit_mb": round(limit_bytes / 1024 / 1024, 1) if limit_bytes else None,
+        "source": "container_cgroup" if limit_bytes else "process",
+        "measured_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+    }
+
+
+def count_critical_alerts(events):
+    security_tokens = (
+        "intrusion", "unauthorized", "auth_failed", "login_failed",
+        "failed_login", "access_denied", "security_alert", "malware",
+        "suspicious", "critical",
+    )
+    count = 0
+    for event in events:
+        event_type = (event.event_type or "").lower()
+        details = event.details if isinstance(event.details, dict) else {}
+        severity = str(details.get("severity", details.get("level", ""))).lower()
+        if any(token in event_type for token in security_tokens) or severity in ("critical", "high", "حرج", "عالي"):
+            count += 1
+    return count
+
+
+@router.get("/public/dashboard/runtime")
+def public_dashboard_runtime():
+    try:
+        return {"available": True, "metrics": collect_runtime_metrics()}
+    except Exception:
+        return {"available": False, "metrics": {"cpu_percent": None, "memory_percent": None,
+                "memory_used_mb": None, "memory_limit_mb": None, "source": "unavailable"}}
+
+
+class AssistantRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+
+
+_assistant_requests = {}
+
+
+@router.post("/public/assistant", dependencies=[Depends(enforce_same_origin)])
+def public_assistant(payload: AssistantRequest, request: Request):
+    api_key = settings.OPENAI_API_KEY
+    if not api_key:
+        raise HTTPException(status_code=503, detail="خدمة ARTEX AI غير مهيأة بعد. أضف OPENAI_API_KEY إلى متغيرات Railway.")
+    now = time.monotonic()
+    client_ip = request.client.host if request.client else "unknown"
+    recent = [stamp for stamp in _assistant_requests.get(client_ip, []) if now - stamp < 60]
+    if len(recent) >= 8:
+        raise HTTPException(status_code=429, detail="تم تجاوز الحد المؤقت للرسائل. حاول بعد دقيقة.")
+    recent.append(now)
+    _assistant_requests[client_ip] = recent
+    body = {
+        "model": settings.OPENAI_MODEL,
+        "messages": [
+            {"role": "system", "content": "أنت مساعد ARTEX باللغة العربية. اشرح واجهة المنظومة والمؤشرات بشكل واضح ومختصر. لا تدّعِ أنك نفذت إجراءات أو قرأت بيانات غير متاحة. لا تطلب كلمات مرور أو مفاتيح أو معلومات سرية، ولا تنفذ أي إجراء؛ أنت مساعد إرشادي للقراءة فقط."},
+            {"role": "user", "content": payload.message.strip()},
+        ],
+        "temperature": 0.3,
+        "max_tokens": 350,
+    }
+    req = urllib.request.Request(
+        "https://api.openai.com/v1/chat/completions",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=25) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        answer = result["choices"][0]["message"]["content"].strip()
+        if not answer:
+            raise ValueError("empty model response")
+        return {"answer": answer, "model": settings.OPENAI_MODEL}
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            raise HTTPException(status_code=503, detail="مفتاح خدمة الذكاء الاصطناعي غير صالح أو غير مخوّل.")
+        raise HTTPException(status_code=502, detail="تعذر الحصول على رد من خدمة الذكاء الاصطناعي حالياً.")
+    except (urllib.error.URLError, TimeoutError, KeyError, ValueError, json.JSONDecodeError):
+        raise HTTPException(status_code=502, detail="تعذر الاتصال بخدمة ARTEX AI حالياً.")
+
 
 
 @router.get("/public/dashboard/charts")

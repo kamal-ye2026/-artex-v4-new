@@ -72,8 +72,8 @@
   </section>
   <section class="row-four">
     <article class="panel" id="audit"><div class="panel-head"><div><h2>آخر الأنشطة</h2><div class="panel-sub">ملخص زمني من بيانات المنظومة العامة</div></div><button class="view-all" id="refreshActivities">تحديث الكل ←</button></div><div class="activity-list" id="activityList"><div class="muted">جارٍ تحميل الأنشطة...</div></div></article>
-    <article class="panel" id="reports"><div class="panel-head"><div><h2>أداء النظام</h2><div class="panel-sub">مقاييس الخادم المتاحة</div></div><span class="welcome-badge" id="systemBadge">فحص الحالة</span></div><div class="performance-grid"><div class="performance"><div class="ring" style="--p:100;--ring:var(--green)"><span>OK</span></div><strong>قاعدة البيانات</strong><small id="dbMetric">—</small></div><div class="performance"><div class="ring" style="--p:0;--ring:var(--cyan)"><span>—</span></div><strong>الذاكرة</strong><small>غير متاح عبر API</small></div><div class="performance"><div class="ring" style="--p:0;--ring:var(--orange)"><span>—</span></div><strong>CPU</strong><small>غير متاح عبر API</small></div></div></article>
-    <article class="panel assistant-card" id="support"><div class="assistant-top"><div class="bot-avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 3v4M8 12h.01M16 12h.01M9 16h6M2 12v3m20-3v3"/></svg></div><div><strong>المساعد الذكي ARTEX AI</strong><small>واجهة مساعدة تجريبية</small></div></div><div class="chat-log" id="chatLog"><div class="bubble">مرحباً بك في ARTEX. أستطيع إرشادك إلى أقسام اللوحة وشرح المؤشرات المعروضة.</div></div><form class="chat-form" id="chatForm"><input id="chatInput" placeholder="اكتب سؤالك هنا..." autocomplete="off"><button aria-label="إرسال"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 4 16 8-16 8 3-8-3-8Zm3 8h13"/></svg></button></form></article>
+    <article class="panel" id="reports"><div class="panel-head"><div><h2>أداء النظام</h2><div class="panel-sub">مقاييس الخادم المتاحة</div></div><span class="welcome-badge" id="systemBadge">فحص الحالة</span></div><div class="performance-grid"><div class="performance"><div class="ring" style="--p:100;--ring:var(--green)"><span>OK</span></div><strong>قاعدة البيانات</strong><small id="dbMetric">—</small></div><div class="performance"><div class="ring" id="memoryRing" style="--p:0;--ring:var(--cyan)"><span id="memoryValue">—</span></div><strong>استخدام الذاكرة</strong><small id="memoryDetail">جارٍ القياس</small></div><div class="performance"><div class="ring" id="cpuRing" style="--p:0;--ring:var(--orange)"><span id="cpuValue">—</span></div><strong>استخدام CPU</strong><small id="cpuDetail">جارٍ القياس</small></div></div></article>
+    <article class="panel assistant-card" id="support"><div class="assistant-top"><div class="bot-avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 3v4M8 12h.01M16 12h.01M9 16h6M2 12v3m20-3v3"/></svg></div><div><strong>المساعد الذكي ARTEX AI</strong><small id="assistantStatus">جاري التحقق من اتصال ARTEX AI...</small></div></div><div class="chat-log" id="chatLog"><div class="bubble">مرحباً بك في ARTEX. أستطيع إرشادك إلى أقسام اللوحة وشرح المؤشرات المعروضة.</div></div><form class="chat-form" id="chatForm"><input id="chatInput" placeholder="اكتب سؤالك هنا..." autocomplete="off"><button aria-label="إرسال"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 4 16 8-16 8 3-8-3-8Zm3 8h13"/></svg></button></form></article>
   </section>
   <div class="footnote">ARTEX · Advanced Real-Time eXperience · لوحة عرض عامة · جميع الأوقات حسب توقيت الجهاز</div>
 </main>
@@ -94,7 +94,7 @@ function renderStats(d){
 var total=d.totals||{};var tasks=d.tasks||{};var vals=tasks.values||[];var labels=tasks.labels||[];
 var completed=0,active=0,pending=0;
 labels.forEach(function(label,i){var v=Number(vals[i]||0);if(label.indexOf('مكتملة')>=0)completed+=v;else if(label.indexOf('قيد التنفيذ')>=0)active+=v;else pending+=v;});
-$('totalEvents').textContent=fmt(total.events);$('completedTasks').textContent=fmt(completed);$('activeTasks').textContent=fmt(active);$('criticalAlerts').textContent='—';
+$('totalEvents').textContent=fmt(total.events);$('completedTasks').textContent=fmt(completed);$('activeTasks').textContent=fmt(active);$('criticalAlerts').textContent=fmt(total.critical_alerts);
 $('eventTrend').textContent='إجمالي السجل';$('taskTotal').textContent=fmt(tasks.total||0);
 $('updated').textContent='آخر تحديث: '+new Date(d.generated_at||Date.now()).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
 }
@@ -128,6 +128,16 @@ try{
 var res=await fetch('/api/v1/public/dashboard/charts?days='+currentDays,{credentials:'same-origin',cache:'no-store'});
 if(!res.ok)throw new Error('تعذر قراءة مؤشرات لوحة العرض');
 var d=await res.json();latest=d;renderStats(d);renderEngines(d.engines||[]);renderTasks(d);renderBars(d);renderActivities(d);renderActivityChart(d);
+var runtime=d.runtime||{};
+function setGauge(ringId,valueId,value,detailId,detail){
+var ring=$(ringId),label=$(valueId),small=$(detailId);
+if(value===null||value===undefined){label.textContent='—';ring.style.setProperty('--p',0);small.textContent='غير متاح من الخادم';return;}
+var pct=Math.max(0,Math.min(100,Number(value)));label.textContent=Math.round(pct)+'%';ring.style.setProperty('--p',pct);small.textContent=detail||'قياس مباشر';
+}
+setGauge('memoryRing','memoryValue',runtime.memory_percent,'memoryDetail',runtime.memory_used_mb!=null?fmt(runtime.memory_used_mb)+' MB مستخدمة':'قياس العملية');
+setGauge('cpuRing','cpuValue',runtime.cpu_percent,'cpuDetail','استخدام عملية ARTEX');
+$('assistantStatus').textContent=(d.assistant&&d.assistant.available)?'متصل بخدمة الذكاء الاصطناعي':'بانتظار مفتاح OPENAI_API_KEY';
+
 var health=await fetch('/health',{cache:'no-store'});if(health.ok){var h=await health.json();var ok=h.status==='healthy'&&h.database==='connected';$('health').innerHTML='<i class="pulse" style="background:'+(ok?colors.green:colors.orange)+'"></i><span>'+(ok?'النظام يعمل بشكل طبيعي':'النظام يحتاج إلى مراجعة')+'</span>';$('systemBadge').textContent=ok?'متصل':'تنبيه';$('dbMetric').textContent=h.database==='connected'?'متصلة':'غير متصلة';}
 }catch(e){$('health').innerHTML='<i class="pulse" style="background:'+colors.orange+'"></i><span>تعذر تحديث المؤشرات</span>';$('activityList').textContent=e.message;toast(e.message);}
 }
@@ -136,7 +146,7 @@ $('refreshActivities').addEventListener('click',function(){load(currentDays);toa
 $('menuToggle').addEventListener('click',function(){$('sidebar').classList.toggle('open');});
 document.querySelectorAll('.nav-link').forEach(function(a){a.addEventListener('click',function(){document.querySelectorAll('.nav-link').forEach(function(x){x.classList.toggle('active',x===a);});$('sidebar').classList.remove('open');});});
 $('logoutBtn').addEventListener('click',function(){toast('هذه لوحة عرض عامة ولا توجد جلسة مدير لتسجيل الخروج منها.');});
-$('chatForm').addEventListener('submit',function(e){e.preventDefault();var input=$('chatInput');var q=input.value.trim();if(!q)return;var log=$('chatLog');var user=document.createElement('div');user.className='bubble user';user.textContent=q;log.appendChild(user);var reply=document.createElement('div');reply.className='bubble';reply.textContent='هذه واجهة تجريبية للمساعد. بيانات التحليل المعروضة تُقرأ من لوحة ARTEX العامة، ولا يوجد اتصال بخدمة ذكاء اصطناعي حالياً.';log.appendChild(reply);input.value='';log.scrollTop=log.scrollHeight;});
+$('chatForm').addEventListener('submit',async function(e){e.preventDefault();var input=$('chatInput');var q=input.value.trim();if(!q)return;var log=$('chatLog');var user=document.createElement('div');user.className='bubble user';user.textContent=q;log.appendChild(user);input.value='';var reply=document.createElement('div');reply.className='bubble';reply.textContent='جارٍ الاتصال بمساعد ARTEX AI...';log.appendChild(reply);log.scrollTop=log.scrollHeight;try{var response=await fetch('/api/v1/public/assistant',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({message:q})});var data=await response.json();if(!response.ok)throw new Error(data.detail||'تعذر الاتصال بالمساعد');reply.textContent=data.answer||'لم يصل رد من الخدمة.';}catch(err){reply.textContent=err.message;}log.scrollTop=log.scrollHeight;});
 tickClock();setInterval(tickClock,1000);load(30);setInterval(function(){load(currentDays);},60000);
 })();
 </script>
