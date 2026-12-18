@@ -75,8 +75,49 @@ input:focus,textarea:focus,select:focus{border-color:#6bfff1;box-shadow:0 0 0 3p
 .msg{color:#9bfff2}
 @media(max-width:700px){body{padding:8px}.top{padding:10px 0}.top>div:last-child{display:flex;flex-wrap:wrap}.top button{font-size:12px;padding:9px}.card{border-radius:15px}.analytics-card{padding:14px}.workspace-nav{top:66px}.core-center{box-shadow:inset 0 0 25px rgba(52,231,222,.13),0 0 20px rgba(49,224,219,.1)}}
 @media(prefers-reduced-motion:no-preference){.core-center strong{animation:artexPulse 3.5s ease-in-out infinite}@keyframes artexPulse{0%,100%{text-shadow:0 0 12px rgba(67,255,239,.35)}50%{text-shadow:0 0 25px rgba(67,255,239,.8)}}}
+</style><style id="artex-command-center-v2">
+:root{--aqua:#48f3ed;--electric:#08baff;--violet:#9c67ff;--good:#13e6a0;--warn:#ffad36;--bad:#ff416b}
+html,body{min-height:100%;background:#020913}
+body{padding:0!important;background:radial-gradient(ellipse at 70% 8%,#07334c 0,transparent 35%),radial-gradient(ellipse at 20% 80%,#071c31 0,transparent 45%),#020913;color:#e8faff}
+main{max-width:none!important;width:100%;padding:0 22px 28px}
+.top{position:relative!important;top:auto!important;margin:0 -22px 0;padding:15px 24px!important;min-height:86px;display:flex;align-items:center;background:linear-gradient(100deg,rgba(2,14,27,.98),rgba(4,30,48,.96),rgba(2,14,27,.98))!important;border-bottom:1px solid #087d9d!important;box-shadow:0 8px 32px #00101dcc!important}
+.top h1{font-size:clamp(22px,3vw,31px)!important;letter-spacing:2px;color:#fff!important}
+.top h1:before{content:"🦅 ";filter:drop-shadow(0 0 8px #00cfff)}
+.top #who{margin:3px 0 0;color:#75dce8}
+.top>div:last-child{display:flex;gap:8px;flex-wrap:wrap}
+.top button{border-radius:9px;padding:10px 14px}
+.app-layout{display:grid;grid-template-columns:218px minmax(0,1fr);gap:18px;align-items:start;direction:rtl}
+.workspace-nav{position:sticky!important;top:12px!important;display:flex;flex-direction:column;align-items:stretch;gap:7px;overflow:visible!important;padding:15px 12px!important;margin:18px 0!important;border:1px solid #0c5270!important;border-radius:16px;background:linear-gradient(180deg,rgba(3,24,41,.98),rgba(2,13,26,.98))!important;box-shadow:0 12px 35px #0008!important}
+.workspace-nav:before{content:"ARTEX CONTROL";display:block;color:#60e9f1;font-weight:900;letter-spacing:2px;font-size:13px;padding:8px 10px 14px;text-align:center;border-bottom:1px solid #16445a;margin-bottom:7px}
+.workspace-nav button{width:100%;text-align:right;padding:12px 13px!important;border-radius:10px!important;background:transparent!important;border:1px solid transparent!important;color:#a9c7d8!important;font-size:14px;transition:.2s}
+.workspace-nav button:before{content:"◈";display:inline-block;color:#39d9ed;margin-left:10px;font-size:17px}
+.workspace-nav button:hover,.workspace-nav button[aria-current=page]{background:linear-gradient(90deg,rgba(0,181,255,.25),rgba(0,232,218,.12))!important;border-color:#00c8f5!important;color:#fff!important;box-shadow:0 0 18px #00bfff36,inset 0 0 15px #00bfff18!important}
+.app-content{min-width:0;padding-top:18px}
+.workspace-panel{scroll-margin-top:20px!important;margin:0 0 18px!important;padding:19px!important;border-radius:16px!important;background:linear-gradient(145deg,rgba(5,26,44,.97),rgba(3,14,27,.98))!important;border:1px solid #0c5472!important;box-shadow:0 14px 42px #0007,inset 0 1px #b7ffff0b!important}
+.workspace-panel h2,.workspace-panel h3{color:#e9ffff!important}
+#commandDashboard{overflow:hidden}
+#dashOverview{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+#dashOverview .item{position:relative;min-height:98px;padding:16px;border:1px solid #14617b;background:linear-gradient(145deg,#082c42,#06192c);border-radius:13px;box-shadow:inset 0 1px #a7ffff14,0 7px 20px #0004}
+#dashOverview .item:after{content:"";position:absolute;inset:auto 12px 0;height:2px;background:linear-gradient(90deg,transparent,#18d9ee,transparent)}
+.metric-num{font-size:clamp(25px,3vw,34px)!important;color:#7df8ff!important;text-shadow:0 0 17px #00d9ff55!important}
+.core-layout{grid-template-columns:1fr 1.25fr 1fr!important;gap:13px!important}
+.core-center{min-height:220px!important;border-color:#14bfe7!important;background:radial-gradient(circle at 50% 40%,#087a9a 0,#06354e 35%,#041627 74%)!important;box-shadow:inset 0 0 40px #00d9ff30,0 0 28px #00cfff26!important;position:relative;overflow:hidden}
+.core-center:before{content:"";position:absolute;width:185px;height:185px;border-radius:50%;border:1px solid #4ef9ff66;box-shadow:0 0 24px #00cfff66,inset 0 0 24px #00cfff55;left:50%;top:48%;transform:translate(-50%,-50%);background:repeating-radial-gradient(circle,transparent 0 17px,#53efff28 18px 19px),linear-gradient(135deg,transparent 48%,#41efff55 49%,transparent 50%)}
+.core-center strong,.core-center p,.core-center span{position:relative;z-index:1}
+.core-center strong{font-size:34px!important;text-shadow:0 0 20px #00eaff!important}
+.engine-tile,.precision-item{border:1px solid #12516c!important;background:linear-gradient(145deg,#06263b,#041626)!important;border-radius:12px!important}
+.analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important}
+.analytics-card{background:linear-gradient(145deg,#082a40,#041525)!important;border:1px solid #0d6b8a!important;border-radius:14px!important;box-shadow:inset 0 1px #b8ffff12,0 10px 26px #0005!important}
+.analytics-card:before{height:2px!important;background:linear-gradient(90deg,transparent,#08c9ff,#55ffe9,transparent)!important}
+.analytics-card h4{font-size:15px!important;color:#b9f8ff!important}
+.analytics-wrap{filter:drop-shadow(0 0 10px #00cfff17)}
+.analytics-toolbar{border-color:#14566d!important;background:#041b2b!important}
+input,textarea,select{background:#031421!important;border-color:#14516a!important}
+button{box-shadow:0 0 15px #00a9d52a}
+@media(max-width:850px){main{padding:0 12px 22px}.top{margin:0 -12px;padding:12px!important}.app-layout{grid-template-columns:1fr;gap:0}.workspace-nav{position:sticky!important;top:0!important;z-index:30;flex-direction:row;overflow-x:auto!important;white-space:nowrap;margin:0 -12px 12px!important;border-radius:0 0 12px 12px;padding:8px!important}.workspace-nav:before{display:none}.workspace-nav button{width:auto;min-width:max-content;text-align:center;padding:10px!important}.workspace-nav button:before{content:""}.app-content{padding-top:0}.workspace-panel{padding:14px!important}.core-layout{grid-template-columns:1fr!important}.core-center{min-height:170px!important}#dashOverview{grid-template-columns:repeat(2,minmax(0,1fr))!important}.analytics-grid{grid-template-columns:1fr!important}}
+@media(max-width:420px){.top h1{font-size:21px!important}.top>div:last-child button{font-size:11px;padding:8px}.metric-num{font-size:25px!important}}
 </style></head><body><main><div class="top"><div><h1>ARTEX — لوحة المدير</h1><p class="muted" id="who">التحقق من الصلاحيات...</p></div><div><button id="refresh" class="secondary">تحديث البيانات</button><button id="seedDemo" class="green">إضافة بيانات تجريبية آمنة</button><button id="logout" class="danger">تسجيل الخروج</button></div></div>
-<nav class="workspace-nav" aria-label="التنقل الرئيسي">
+<div class="app-layout"><nav class="workspace-nav" aria-label="التنقل الرئيسي">
 <button type="button" data-panel="commandDashboard" aria-current="page">نظرة عامة</button>
 <button type="button" data-panel="chartsPanel">التحليلات</button>
 <button type="button" data-panel="enginesPanel">المحركات</button>
@@ -88,7 +129,7 @@ input:focus,textarea:focus,select:focus{border-color:#6bfff1;box-shadow:0 0 0 3p
 <button type="button" data-panel="usersPanel">المستخدمون</button>
 <button type="button" data-panel="securityPanel">الأمان</button>
 <button type="button" data-panel="auditPanel">سجل التدقيق</button>
-</nav>
+</nav><div class="app-content">
 <section class="card workspace-panel" id="commandDashboard"><div class="top"><div><h2>ARTEX V4 · لوحة القيادة المركزية</h2><p class="muted">المراقبة العامة ← المحرك ← المؤشر الدقيق</p></div><span class="muted" id="dashUpdated">بانتظار البيانات</span></div><div class="grid" id="dashOverview"></div><div class="core-layout" style="margin-top:12px"><div class="engine-stack" id="dashLeft"></div><div class="core-center"><strong>ARTEX CORE</strong><p id="coreDecision" class="muted">تجميع البيانات واتخاذ القرار</p><span class="muted-small" id="coreStatus">—</span></div><div class="engine-stack" id="dashRight"></div></div><div class="top" style="margin-top:14px"><h3>المؤشرات الدقيقة</h3><select id="dashLevel" style="max-width:190px"><option value="overview">المراقبة العامة</option><option value="engines">تفاصيل المحركات</option><option value="precision">المؤشرات الدقيقة</option></select></div><div class="precision-grid" id="dashPrecision"></div><p class="muted-small">القيمة غير المتاحة تظهر «لا توجد بيانات». لا تُحسب جودة التحليل أو زمن الاستجابة أو التسلل من دون مصدر موثق.</p></section>
 <section class="card workspace-panel" id="chartsPanel">
 <div class="top"><div><h3>مركز التحليلات المتقدمة</h3><p class="muted">قراءة مباشرة لسجلات ARTEX وبيانات PostgreSQL — دون مؤشرات مصطنعة</p></div><span class="muted" id="chartsUpdated">بانتظار البيانات</span></div>
@@ -108,7 +149,7 @@ input:focus,textarea:focus,select:focus{border-color:#6bfff1;box-shadow:0 0 0 3p
 <section class="card workspace-panel" id="casesPanel"><h3>إدارة الحالات</h3><div class="row"><div><label>عنوان الحالة</label><input id="casetitle"></div><div><label>الأولوية</label><select id="casepriority"><option>P3</option><option>P1</option><option>P2</option><option>P4</option></select></div></div><label>الوصف</label><textarea id="casedesc"></textarea><button id="addcase">إنشاء حالة</button><div class="msg" id="casemsg"></div><div id="cases"></div></section>
 <section class="card workspace-panel" id="tasksPanel"><h3>إدارة المهام والموافقات</h3><div class="row"><div><label>رقم الحالة المرتبطة</label><input id="taskcase" type="number"></div><div><label>عنوان المهمة</label><input id="tasktitle"></div></div><label>وصف المهمة</label><textarea id="taskdesc"></textarea><button id="addtask">إنشاء مهمة</button><div class="row"><div><label>رقم المهمة للاعتماد</label><input id="approveid" type="number"></div><div><button id="approve" class="green">اعتماد المهمة</button></div><div><label>رقم المهمة للإكمال</label><input id="completeid" type="number"></div><div><button id="complete" class="secondary">إكمال المهمة</button></div></div><div class="msg" id="taskmsg"></div><div id="tasks"></div></section>
 <section class="card workspace-panel" id="aiPanel"><h3>ARTEX AI · الإشارات والإجراءات المعتمدة</h3><p class="muted">كل حدث مطابق يولّد إشارة. لا ينفذ أي إجراء قبل موافقة المدير، والإجراءات المتاحة غير مدمرة.</p><div class="row"><div><label>اسم القاعدة</label><input id="ruleName" placeholder="مثال: مراجعة محاولات الدخول"></div><div><label>نوع الحدث المطابق</label><input id="ruleEvent" placeholder="مثال: login_failed"></div><div><label>الإجراء الآمن</label><select id="ruleAction"><option value="flag_event">وضع علامة للمراجعة</option><option value="create_review_case">إنشاء حالة مراجعة</option></select></div></div><button id="addRule" class="green">إنشاء قاعدة إشارات</button><p id="ruleMsg" class="muted"></p><h4>قواعد الإشارات</h4><div id="actionRules"></div><h4>الإجراءات بانتظار الموافقة أو المنفذة</h4><div id="actionExecutions"></div><h4>ملخص العمليات</h4><div id="operationsReport" class="item"></div><a href="/api/v1/admin/reports/operations.csv" style="color:#9fc8ff">تصدير تقرير العمليات CSV</a></section><section class="card workspace-panel" id="improvementsPanel"><h3>مقترحات التطوير</h3><label>عنوان المقترح</label><input id="imptitle"><label>المبرر</label><textarea id="imprationale"></textarea><button id="addimprovement">إرسال المقترح للمراجعة</button><div class="msg" id="impmsg"></div><div id="improvements"></div></section>
-<section class="card workspace-panel" id="auditPanel"><h3>سجل التدقيق والأحداث الأخيرة</h3><div id="events"></div></section></main>
+<section class="card workspace-panel" id="auditPanel"><h3>سجل التدقيق والأحداث الأخيرة</h3><div id="events"></div></section></div></div></main>
 <script>
 const $=id=>document.getElementById(id);
 function activatePanel(id){
