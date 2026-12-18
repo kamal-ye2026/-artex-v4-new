@@ -165,7 +165,7 @@ def build_dashboard_charts(db: Session, days: int = 30):
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "period_days": days,
-        "assistant": {"available": bool(settings.OPENAI_API_KEY), "model": settings.OPENAI_MODEL if settings.OPENAI_API_KEY else None},
+        "assistant": {"available": bool(__import__("os").getenv("GROQ_API_KEY")), "model": __import__("os").getenv("GROQ_MODEL", "openai/gpt-oss-120b") if __import__("os").getenv("GROQ_API_KEY") else None},
         "runtime": collect_runtime_metrics(),
         "critical_alerts": count_critical_alerts(events),
         "demo_seeded": any((event.details or {}).get("seed_batch") == "artex-dashboard-demo-v1" for event in events),
@@ -275,9 +275,11 @@ _assistant_requests = {}
 
 @router.post("/public/assistant", dependencies=[Depends(enforce_same_origin)])
 def public_assistant(payload: AssistantRequest, request: Request):
-    api_key = settings.OPENAI_API_KEY
+    import os
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
     if not api_key:
-        raise HTTPException(status_code=503, detail="خدمة ARTEX AI غير مهيأة بعد. أضف OPENAI_API_KEY إلى متغيرات Railway.")
+        raise HTTPException(status_code=503, detail="خدمة ARTEX AI غير مهيأة بعد. أضف GROQ_API_KEY إلى متغيرات Railway.")
     now = time.monotonic()
     client_ip = request.client.host if request.client else "unknown"
     recent = [stamp for stamp in _assistant_requests.get(client_ip, []) if now - stamp < 60]
@@ -286,7 +288,7 @@ def public_assistant(payload: AssistantRequest, request: Request):
     recent.append(now)
     _assistant_requests[client_ip] = recent
     body = {
-        "model": settings.OPENAI_MODEL,
+        "model": model,
         "messages": [
             {"role": "system", "content": "أنت مساعد ARTEX باللغة العربية. اشرح واجهة المنظومة والمؤشرات بشكل واضح ومختصر. لا تدّعِ أنك نفذت إجراءات أو قرأت بيانات غير متاحة. لا تطلب كلمات مرور أو مفاتيح أو معلومات سرية، ولا تنفذ أي إجراء؛ أنت مساعد إرشادي للقراءة فقط."},
             {"role": "user", "content": payload.message.strip()},
@@ -295,7 +297,7 @@ def public_assistant(payload: AssistantRequest, request: Request):
         "max_tokens": 350,
     }
     req = urllib.request.Request(
-        "https://api.openai.com/v1/chat/completions",
+        "https://api.groq.com/openai/v1/chat/completions",
         data=json.dumps(body).encode("utf-8"),
         headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
         method="POST",
@@ -306,7 +308,7 @@ def public_assistant(payload: AssistantRequest, request: Request):
         answer = result["choices"][0]["message"]["content"].strip()
         if not answer:
             raise ValueError("empty model response")
-        return {"answer": answer, "model": settings.OPENAI_MODEL}
+        return {"answer": answer, "model": model}
     except urllib.error.HTTPError as exc:
         if exc.code in (401, 403):
             raise HTTPException(status_code=503, detail="مفتاح خدمة الذكاء الاصطناعي غير صالح أو غير مخوّل.")
