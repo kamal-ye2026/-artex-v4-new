@@ -18,10 +18,10 @@ button{border:0;border-radius:10px;padding:11px 16px;background:linear-gradient(
 </style>
 </head>
 <body><main>
-<div class="top"><div><h1>ARTEX — مساحة المستخدم</h1><div class="muted" id="who">التحقق من الجلسة...</div></div><div><button id="refresh">تحديث البيانات</button> <button id="logout" style="background:#344b68">تسجيل الخروج</button></div></div>
+<div class="top"><div><h1>ARTEX — مساحة المستخدم</h1><div class="muted" id="who">التحقق من الجلسة...</div></div><div><button id="refresh">تحديث البيانات</button> <span class="tag">عرض عام</span></div></div>
 <section class="card"><div class="statusline"><div><h2 style="margin:0 0 6px;font-size:18px">ملخص المنظومة</h2><span class="muted">مؤشرات مباشرة من قاعدة البيانات</span></div><span class="tag" id="updated">جارٍ التحميل</span></div><div class="grid" id="metrics"></div></section>
 <section class="card"><h2 style="font-size:18px;margin-top:0">حالة المحركات الأربعة</h2><div class="engines" id="engines"></div></section>
-<section class="card"><h2 style="font-size:18px;margin-top:0">إضافة حدث إلى سجل المنظومة</h2><p class="muted">أضف ملاحظة أو حدثاً تشغيلياً مصرحاً به؛ سيظهر أثره مباشرة في مخطط النشاط.</p><label for="eventDescription">وصف الحدث</label><textarea id="eventDescription" rows="3" style="width:100%;box-sizing:border-box;background:#0b192a;color:#edf5ff;border:1px solid #263b55;border-radius:10px;padding:11px;font:inherit" placeholder="اكتب وصف الحدث..."></textarea><div class="statusline"><button id="addEvent">إضافة الحدث</button><span class="muted" id="eventMessage"></span></div></section>
+<section class="card"><h2 style="font-size:18px;margin-top:0">صلاحيات مساحة المستخدم</h2><p class="muted">هذه لوحة عامة للعرض فقط. إدارة الأحداث والمهام والإعدادات متاحة للمدير بعد تسجيل الدخول.</p></section>
 <section class="card"><h2 style="font-size:18px;margin-top:0">الرسوم البيانية التفاعلية</h2><div class="charts">
 <div class="chart-card"><h3>حالة المحركات</h3><div class="chart-wrap"><canvas id="engineChart"></canvas></div></div>
 <div class="chart-card"><h3>إحصائيات المهام</h3><div class="chart-wrap"><canvas id="taskChart"></canvas></div></div>
@@ -42,9 +42,8 @@ drawChart("taskChart","doughnut",{labels:["جديدة","قيد التنفيذ","
 drawChart("activityChart","line",{labels:d.activity.labels.map(x=>new Date(x+"T00:00:00").toLocaleDateString("ar",{weekday:"short",day:"numeric"})),datasets:[{label:"الأحداث",data:d.activity.values,borderColor:"#62a5ff",backgroundColor:"rgba(98,165,255,.16)",fill:true,tension:.35,pointRadius:4,pointBackgroundColor:"#45d6c4"}]},{scales:{x:{ticks:{color:"#9fb2ca"},grid:{color:"rgba(150,180,220,.08)"}},y:{beginAtZero:true,ticks:{color:"#9fb2ca",precision:0},grid:{color:"rgba(150,180,220,.08)"}}}});
 $("updated").textContent="آخر تحديث: "+new Date(d.generated_at).toLocaleTimeString("ar");
 }
-async function refresh(){const b=$("refresh");b.disabled=true;try{const me=await api("/api/v1/auth/me");if(me.role==="admin"){location.href="/admin";return}$("who").textContent="مرحباً "+me.username+" — حساب مستخدم";render(await api("/api/v1/public/dashboard/charts"));$("message").textContent="تم تحميل المؤشرات من PostgreSQL بنجاح."}catch(e){$("message").textContent=e.message;if(e.message.includes("401")||e.message.includes("403"))location.href="/login"}finally{b.disabled=false}}
-$("addEvent").onclick=async()=>{const b=$("addEvent"),description=$("eventDescription").value.trim();if(description.length<2){$("eventMessage").textContent="اكتب وصفاً من حرفين على الأقل.";return}b.disabled=true;try{const r=await fetch("/api/v1/public/events",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({event_type:"user_note",source:"USER_PORTAL",description,details:{}})});const d=await r.json();if(!r.ok)throw Error(d.detail||"تعذر إضافة الحدث");$("eventDescription").value="";$("eventMessage").textContent="تمت إضافة الحدث #"+d.event_id;await refresh()}catch(e){$("eventMessage").textContent=e.message}finally{b.disabled=false}};
-$("refresh").onclick=refresh;$("logout").onclick=async()=>{await fetch("/api/v1/auth/logout",{method:"POST",credentials:"same-origin"});location.href="/login"};
+async function refresh(){const b=$("refresh");b.disabled=true;try{render(await api("/api/v1/public/dashboard/charts"));$("who").textContent="لوحة عامة — بيانات تشغيلية مجمعة";$("message").textContent="تم تحميل المؤشرات العامة من PostgreSQL."}catch(e){$("message").textContent=e.message}finally{b.disabled=false}}
+$("refresh").onclick=refresh;
 refresh();
 setInterval(()=>refresh().catch(()=>{}),45000);
 </script></body></html>
