@@ -121,52 +121,84 @@ def update_engine_status(engine_code:str,payload:dict,db:Session=Depends(get_db)
 
 
 
-def build_dashboard_charts(db: Session):
+def build_dashboard_charts(db: Session, days: int = 30):
     from datetime import datetime, timedelta, timezone
     from collections import Counter
 
+    days = max(7, min(int(days), 90))
     engines = db.query(EngineRecord).order_by(EngineRecord.id).all()
     tasks = db.query(TaskRecord).all()
     events = db.query(AuditEvent).all()
+    cases = db.query(CaseRecord).all()
     today = datetime.now(timezone.utc).date()
-    days = [today - timedelta(days=offset) for offset in range(6, -1, -1)]
+    period_days = [today - timedelta(days=offset) for offset in range(days - 1, -1, -1)]
     daily_counts = Counter()
+    event_types = Counter()
+    sources = Counter()
     for event in events:
         created = event.created_at
-        if created.tzinfo is None:
-            created = created.replace(tzinfo=timezone.utc)
-        day = created.astimezone(timezone.utc).date()
-        if day in days:
-            daily_counts[day] += 1
+        if created is not None:
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=timezone.utc)
+            day = created.astimezone(timezone.utc).date()
+            if day in period_days:
+                daily_counts[day] += 1
+        event_types[event.event_type or "غير محدد"] += 1
+        sources[event.source or "غير محدد"] += 1
+
+    task_groups = [
+        ("جديدة / بانتظار الاعتماد", sum(1 for item in tasks if item.status == "pending_approval")),
+        ("قيد التنفيذ", sum(1 for item in tasks if item.status in ("approved", "in_progress"))),
+        ("مكتملة", sum(1 for item in tasks if item.status == "completed")),
+        ("حالات أخرى", sum(1 for item in tasks if item.status not in ("pending_approval", "approved", "in_progress", "completed"))),
+    ]
+    priority_order = ["P1", "P2", "P3", "P4"]
+    priority_counts = Counter((item.priority or "غير محدد") for item in cases)
+    priorities = [(key, priority_counts[key]) for key in priority_order]
+    for key, value in priority_counts.items():
+        if key not in priority_order:
+            priorities.append((key, value))
 
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "period_days": days,
         "demo_seeded": any((event.details or {}).get("seed_batch") == "artex-dashboard-demo-v1" for event in events),
         "engines": [
             {"code": item.engine_code, "name": item.engine_name, "status": item.status}
             for item in engines
         ],
         "tasks": {
-            "new": sum(1 for item in tasks if item.status == "pending_approval"),
-            "in_progress": sum(1 for item in tasks if item.status in ("approved", "in_progress")),
-            "completed": sum(1 for item in tasks if item.status == "completed"),
+            "labels": [item[0] for item in task_groups],
+            "values": [item[1] for item in task_groups],
             "total": len(tasks),
         },
         "activity": {
-            "labels": [day.isoformat() for day in days],
-            "values": [daily_counts[day] for day in days],
+            "labels": [day.isoformat() for day in period_days],
+            "values": [daily_counts[day] for day in period_days],
+        },
+        "event_types": {
+            "labels": [item[0] for item in event_types.most_common(8)],
+            "values": [item[1] for item in event_types.most_common(8)],
+        },
+        "case_priorities": {
+            "labels": [item[0] for item in priorities],
+            "values": [item[1] for item in priorities],
+        },
+        "sources": {
+            "labels": [item[0] for item in sources.most_common(8)],
+            "values": [item[1] for item in sources.most_common(8)],
         },
         "totals": {
             "events": len(events),
-            "cases": db.query(CaseRecord).count(),
+            "cases": len(cases),
             "tasks": len(tasks),
         },
     }
 
 
 @router.get("/public/dashboard/charts")
-def public_dashboard_charts(db: Session = Depends(get_db)):
-    return build_dashboard_charts(db)
+def public_dashboard_charts(days: int = 30, db: Session = Depends(get_db)):
+    return build_dashboard_charts(db, days)
 
 
 @router.post("/public/events", status_code=201, dependencies=[Depends(enforce_same_origin)])
@@ -176,8 +208,8 @@ def create_user_event(payload: EventCreate, actor: UserRecord = Depends(current_
 
 
 @admin.get("/dashboard/charts")
-def admin_dashboard_charts(db: Session = Depends(get_db)):
-    return build_dashboard_charts(db)
+def admin_dashboard_charts(days: int = 30, db: Session = Depends(get_db)):
+    return build_dashboard_charts(db, days)
 
 
 @admin.post("/dashboard/seed-demo")
