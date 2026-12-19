@@ -318,6 +318,89 @@ def public_assistant(payload: AssistantRequest, request: Request):
 
 
 
+@router.post("/public/commander", dependencies=[Depends(enforce_same_origin)])
+def public_commander(payload: AssistantRequest, request: Request):
+    """Provide operational recommendations only; never execute actions."""
+    import os
+
+    api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    model = os.getenv("OPENROUTER_MODEL", "openrouter/free").strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="قائد ARTEX غير مهيأ. أضف OPENROUTER_API_KEY إلى متغيرات Railway.",
+        )
+
+    now = time.monotonic()
+    client_ip = request.client.host if request.client else "unknown"
+    recent = [
+        stamp for stamp in _assistant_requests.get(client_ip, [])
+        if now - stamp < 60
+    ]
+    if len(recent) >= 8:
+        raise HTTPException(
+            status_code=429,
+            detail="تم تجاوز الحد المؤقت للرسائل. حاول بعد دقيقة.",
+        )
+    recent.append(now)
+    _assistant_requests[client_ip] = recent
+
+    body = {
+        "model": model,
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "أنت قائد التوصيات التشغيلية لمنظومة ARTEX، وتتحدث بالعربية. "
+                    "حلل المعلومات التي يقدمها المستخدم، وافصل بوضوح بين الحقائق "
+                    "والافتراضات، ثم اقترح خطوات دفاعية أو إدارية آمنة قابلة للمراجعة "
+                    "مع توضيح الأولوية والمخاطر. لا تدّعِ أنك قرأت بيانات النظام أو "
+                    "نفذت إجراءً. أنت لا تملك أدوات تنفيذ أو وصولاً مباشراً إلى "
+                    "الأنظمة. لا تقترح هجمات أو قصفاً أو اختراقاً أو مراقبة أشخاص "
+                    "أو سحب بيانات خاصة. لا تطلب كلمات مرور أو مفاتيح أو أسراراً. "
+                    "أي تغيير فعلي يجب أن يتم عبر مسار معتمد ومصرح به وموافقة بشرية."
+                ),
+            },
+            {"role": "user", "content": payload.message.strip()},
+        ],
+        "temperature": 0.3,
+        "max_tokens": 500,
+    }
+    req = urllib.request.Request(
+        "https://openrouter.ai/api/v1/chat/completions",
+        data=json.dumps(body).encode("utf-8"),
+        headers={
+            "Authorization": "Bearer " + api_key,
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=25) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        answer = result["choices"][0]["message"]["content"].strip()
+        if not answer:
+            raise ValueError("empty model response")
+        return {"commander_decision": answer, "model": model}
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            raise HTTPException(
+                status_code=503,
+                detail="مفتاح خدمة الذكاء الاصطناعي غير صالح أو غير مخوّل.",
+            )
+        raise HTTPException(
+            status_code=502,
+            detail="تعذر الحصول على رد من قائد ARTEX حالياً.",
+        )
+    except (urllib.error.URLError, TimeoutError, KeyError, ValueError, json.JSONDecodeError):
+        raise HTTPException(
+            status_code=502,
+            detail="تعذر الاتصال بخدمة قائد ARTEX حالياً.",
+        )
+
+
+
 @router.get("/public/dashboard/charts")
 def public_dashboard_charts(days: int = 30, db: Session = Depends(get_db)):
     return build_dashboard_charts(db, days)
