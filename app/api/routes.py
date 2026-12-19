@@ -165,7 +165,7 @@ def build_dashboard_charts(db: Session, days: int = 30):
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "period_days": days,
-        "assistant": {"available": bool(__import__("os").getenv("GROQ_API_KEY")), "model": __import__("os").getenv("GROQ_MODEL", "openai/gpt-oss-120b") if __import__("os").getenv("GROQ_API_KEY") else None},
+        "assistant": {"available": bool(__import__("os").getenv("OPENROUTER_API_KEY")), "model": __import__("os").getenv("OPENROUTER_MODEL", "openrouter/free") if __import__("os").getenv("OPENROUTER_API_KEY") else None},
         "runtime": collect_runtime_metrics(),
         "critical_alerts": count_critical_alerts(events),
         "demo_seeded": any((event.details or {}).get("seed_batch") == "artex-dashboard-demo-v1" for event in events),
@@ -276,10 +276,10 @@ _assistant_requests = {}
 @router.post("/public/assistant", dependencies=[Depends(enforce_same_origin)])
 def public_assistant(payload: AssistantRequest, request: Request):
     import os
-    api_key = os.getenv("GROQ_API_KEY", "").strip()
-    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
+    api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    model = os.getenv("OPENROUTER_MODEL", "openrouter/free").strip()
     if not api_key:
-        raise HTTPException(status_code=503, detail="خدمة ARTEX AI غير مهيأة بعد. أضف GROQ_API_KEY إلى متغيرات Railway.")
+        raise HTTPException(status_code=503, detail="خدمة ARTEX AI غير مهيأة بعد. أضف OPENROUTER_API_KEY إلى متغيرات Railway.")
     now = time.monotonic()
     client_ip = request.client.host if request.client else "unknown"
     recent = [stamp for stamp in _assistant_requests.get(client_ip, []) if now - stamp < 60]
@@ -297,7 +297,7 @@ def public_assistant(payload: AssistantRequest, request: Request):
         "max_tokens": 350,
     }
     req = urllib.request.Request(
-        "https://api.groq.com/openai/v1/chat/completions",
+        "https://openrouter.ai/api/v1/chat/completions",
         data=json.dumps(body).encode("utf-8"),
         headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
         method="POST",
